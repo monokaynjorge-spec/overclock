@@ -1,0 +1,11 @@
+{
+  "tracks": [
+    { "title": "Pixel Rush — versão 1", "src": "/music/pixel-rush-01.mp3" },
+    { "title": "Pixel Rush — versão 2", "src": "/music/pixel-rush-02.mp3" },
+    { "title": "Roguelike Rush — versão 1", "src": "/music/roguelike-rush-01.mp3" },
+    { "title": "Roguelike Rush — versão 2", "src": "/music/roguelike-rush-02.mp3" },
+    { "title": "Chip Surge", "src": "/music/chip-surge.mp3" },
+    { "title": "Pixel Hunt", "src": "/music/pixel-hunt.mp3" },
+    { "title": "Pixel Hunt — alternativa", "src": "/music/pixel-hunt-alt.mp3" }
+  ]
+}
