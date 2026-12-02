@@ -50,6 +50,7 @@ export class MenuScreens {
     };
     window.addEventListener('keydown', this._onProfileKeydown);
     this.network = NetworkProfile;
+    this.auth = this._make();
     this.menu = this._make();
     this.pause = this._make();
     this.over = this._make();
@@ -57,7 +58,7 @@ export class MenuScreens {
       this.music.onChange = () => this._syncMusic();
       void this.music.load();
     }
-    this.network.refresh().then(() => this._refreshRanking());
+    void this.network.restoreSession().then(() => { if (this.network.authenticated) this.showMenu(this._menuPlay); else this.showAuth(); });
   }
 
   _make() {
@@ -67,7 +68,7 @@ export class MenuScreens {
     return el;
   }
 
-  hideAll() { [this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); }
+  hideAll() { [this.auth, this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); }
 
   _audioHtml() {
     const settings = this.save.data.settings;
@@ -161,25 +162,19 @@ export class MenuScreens {
   }
 
   _networkHtml() {
-    const ip = this.network.ip || 'detectando…';
-    const scope = this.network.host ? ' · host local permitido' : (this.network.lan ? ' · rede 172.22.50.x' : '');
-    const status = this.network.host || this.network.lan
-      ? 'Nickname associado a este IP e aceito no ranking.'
-      : (this.network.online ? 'Servidor ativo, mas este IP está fora das redes aceitas.' : 'Backend indisponível: inicie o servidor online para salvar no ranking.');
-    return `<section class="network-box"><h3>Rede local e nickname</h3><p class="sub">PC identificado por IP: <b>${esc(ip)}</b>${scope}</p><form class="nickname-form"><input name="nickname" maxlength="18" value="${esc(this.network.nickname)}" placeholder="Seu nickname" autocomplete="nickname"><button class="btn small" type="submit">Salvar nick</button></form><small class="network-status">${status}</small></section>`;
+    return `<section class="network-box"><h3>Conta autenticada</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><button type="button" class="btn small logout">Sair</button></section>`;
   }
 
-  _bindNetwork(el, onUpdated) {
-    const form = el.querySelector('.nickname-form');
-    if (!form) return;
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      const out = await this.network.register(new FormData(form).get('nickname'));
-      const status = el.querySelector('.network-status');
-      status.textContent = out.ok ? `Nickname salvo: ${out.nickname} · IP ${out.ip || this.network.ip}` : out.message;
-      status.classList.toggle('error', !out.ok);
-      if (out.ok) { await this._refreshRanking(); onUpdated?.(); }
-    };
+  _authHtml() {
+    return `<main class="panel auth-panel"><div class="auth-kicker">SISTEMA DE ACESSO · OVERCLOCK</div><h1 class="logo">A REBUNDÂNCIA</h1><p class="sub">Entre ou crie sua conta para liberar a seleção de personagem e o ranking.</p><div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button><button type="button" class="auth-tab" data-auth-mode="register">Criar Conta</button></div><form class="auth-form"><label>Username<input name="username" maxlength="16" autocomplete="username" required pattern="[A-Za-z0-9_]{3,16}" placeholder="3–16 caracteres"></label><label>Senha <small>(mín. 8 caracteres)</small><input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Sua senha"></label><p class="auth-status" aria-live="polite"></p><button class="btn primary auth-submit" type="submit">Entrar</button></form></main>`;
+  }
+
+  showAuth() {
+    this.hideAll(); this.auth.innerHTML = this._authHtml(); this.auth.classList.add('auth-screen'); this.auth.classList.remove('hidden');
+    let mode = 'login'; const form = this.auth.querySelector('.auth-form'); const status = this.auth.querySelector('.auth-status'); const submit = this.auth.querySelector('.auth-submit');
+    const setMode = (next) => { mode = next; this.auth.querySelectorAll('.auth-tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.authMode === mode)); submit.textContent = mode === 'login' ? 'Entrar' : 'Criar conta'; form.querySelector('[name="password"]').autocomplete = mode === 'login' ? 'current-password' : 'new-password'; status.textContent = ''; status.classList.remove('error'); };
+    this.auth.querySelectorAll('[data-auth-mode]').forEach((tab) => { tab.onclick = () => setMode(tab.dataset.authMode); });
+    form.onsubmit = async (event) => { event.preventDefault(); submit.disabled = true; status.textContent = 'Conectando…'; status.classList.remove('error'); const out = await this.network.authenticate(mode, new FormData(form).get('username'), new FormData(form).get('password')); submit.disabled = false; if (!out.ok) { status.textContent = out.message; status.classList.add('error'); return; } this.showMenu(this._menuPlay); };
   }
 
   _bindControlMode(el) {
@@ -228,6 +223,7 @@ export class MenuScreens {
 
   showMenu(onPlay) {
     this._menuPlay = onPlay;
+    if (!this.network.authenticated) { this.showAuth(); return; }
     const core = this.cores[this.selectedId] || Object.values(this.cores)[0];
     const stats = this.save.data.stats;
     const controlMode = this.save.data.settings.controlMode === 'cursor' ? 'cursor' : 'keyboard';
@@ -268,7 +264,7 @@ export class MenuScreens {
     this.menu.querySelector('#btn-play').onclick = () => { this.audio.click(); onPlay(this.cores[this.selectedId]); };
     this._bindAudio(this.menu);
     this._bindMusic(this.menu);
-    this._bindNetwork(this.menu, () => this.showMenu(onPlay));
+    this.menu.querySelector('.logout')?.addEventListener('click', () => { this.network.logout(); this.showAuth(); });
     this._bindControlMode(this.menu);
     this.menu.classList.remove('hidden');
   }
@@ -284,11 +280,7 @@ export class MenuScreens {
 
   showGameOver(result, onRetry, onMenu) {
     const ending = result.reason === 'abandon' ? 'Run encerrada' : 'Núcleo destruído';
-    const networkMessage = result.submitted ? 'Pontuação enviada para o ranking.'
-      : !this.network.nickname ? 'Cadastre um nickname na tela inicial para publicar no ranking.'
-      : !this.network.online ? 'Backend indisponível; esta run não foi publicada no ranking.'
-      : !this.network.host && !this.network.lan ? 'Este IP não está autorizado a publicar no ranking.'
-      : 'Não foi possível enviar esta run; tente novamente quando o servidor estiver disponível.';
+    const networkMessage = result.submitted ? 'Pontuação enviada para o ranking.' : 'A pontuação será mantida apenas se superar seu recorde anterior.';
     const resultCharacter = characterName(result.character || '');
     this.over.innerHTML = `<div class="panel game-over-panel"><h2 style="color:#ff3b4e">${ending}</h2>${result.record ? '<div class="record">Novo recorde de sobrevivência</div>' : ''}${result.gameOverLine ? `<p class="game-over-line">“${esc(result.gameOverLine)}”</p>` : ''}<div class="stats"><span>Personagem</span><b class="character-name">${esc(resultCharacter)}</b><span>Cenário</span><b>${esc(result.scenario || '—')}</b><span>Tempo</span><b>${fmt(result.time)}</b><span>Wave atingida</span><b>Wave ${result.wave}</b><span>Nível</span><b>${result.level}</b><span>Abates</span><b>${result.kills}</b><span>Pontuação</span><b>${Number(result.score || 0).toLocaleString('pt-BR')}</b><span>Melhor tempo</span><b>${fmt(result.best)}</b></div><p class="network-status">${networkMessage}</p>${this._rankingHtml()}<button class="btn primary" id="btn-retry">Reiniciar <kbd>R</kbd></button><button class="btn" id="btn-menu">Menu</button></div>`;
     this.over.querySelector('#btn-retry').onclick = onRetry;

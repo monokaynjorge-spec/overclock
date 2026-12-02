@@ -87,6 +87,8 @@ resize();
 // ---------- ciclo da run ----------
 function startRun(selectedCore = null) {
   const core = selectedCore || CORES.diabetico || Object.values(CORES)[0];
+  const accountBadge = document.getElementById('account-badge');
+  if (accountBadge) accountBadge.textContent = `👤 ${NetworkProfile.username}`;
   for (const e of world.enemies) world.enemyPool.push(e);
   world.enemies.length = 0;
   input.setControlMode(save.data.settings.controlMode);
@@ -874,6 +876,10 @@ function render(real) {
 // ---------- bootstrap ----------
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (document.querySelector('.auth-screen:not(.hidden)')) {
+    if (e.code === 'Enter') e.preventDefault();
+    return;
+  }
   if (state === STATE.MENU && e.code === 'Enter') { audio.resume(); startRun(); }
   else if (state === STATE.GAME_OVER && world.gameOverReady && (e.code === 'Enter' || e.code === 'KeyR')) startRun();
 });
