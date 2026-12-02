@@ -104,11 +104,11 @@ export const WEAPONS = {
     id: 'roteador_wifi6', name: 'Roteador Wi-Fi 6', kind: 'pulse', tag: 'Controle', color: '#39a7ff', iconImage: '/assets/weapons/wifi-6-pixel.png',
     desc: 'Emite pulsos de sinal a cada 1,2s: dano moderado e lentidão leve em área.',
     levels: [
-      { damage: 22, cooldown: 1.2, radius: 150, slow: 0.15, life: 0.48 },
-      { damage: 24, cooldown: 1.2, radius: 170, slow: 0.16, life: 0.48, up: '+alcance' },
-      { damage: 28, cooldown: 1.15, radius: 190, slow: 0.17, life: 0.5, up: '+dano e alcance' },
-      { damage: 32, cooldown: 1.1, radius: 215, slow: 0.18, life: 0.52, up: '+controle' },
-      { damage: 37, cooldown: 1.05, radius: 240, slow: 0.2, life: 0.54, up: '+dano e raio' },
+      { damage: 7, cooldown: 1.2, radius: 150, slow: 0.15, life: 0.48 },
+      { damage: 8, cooldown: 1.2, radius: 170, slow: 0.16, life: 0.48, up: '+alcance' },
+      { damage: 9, cooldown: 1.15, radius: 190, slow: 0.17, life: 0.5, up: '+dano e alcance' },
+      { damage: 11, cooldown: 1.1, radius: 215, slow: 0.18, life: 0.52, up: '+controle' },
+      { damage: 12, cooldown: 1.05, radius: 240, slow: 0.2, life: 0.54, up: '+dano e raio' },
     ],
   },
   pasta_termica: {

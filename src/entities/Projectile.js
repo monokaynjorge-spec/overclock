@@ -1,6 +1,33 @@
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const spriteCache = new Map();
+const ARGB_COLORS = ['#ff304f', '#ff7a2f', '#ffe04a', '#7dff45', '#32f5d2', '#38c7ff', '#5878ff', '#9b5cff', '#ed4dff', '#ff4da6', '#ff5f73', '#d6ff4a'];
+const coolerRgbCache = { source: null, frames: [] };
+
+function prepareCoolerRgbFrames(image) {
+  if (coolerRgbCache.source === image && coolerRgbCache.frames.length === ARGB_COLORS.length) return;
+  if (!image?.naturalWidth || !image?.naturalHeight || typeof document === 'undefined') return;
+  const width = image.naturalWidth, height = image.naturalHeight;
+  const source = document.createElement('canvas'); source.width = width; source.height = height;
+  const sourceCtx = source.getContext('2d'); sourceCtx.imageSmoothingEnabled = false; sourceCtx.drawImage(image, 0, 0);
+  coolerRgbCache.source = image;
+  coolerRgbCache.frames = ARGB_COLORS.map((color) => {
+    const frame = document.createElement('canvas'); frame.width = width; frame.height = height;
+    const frameCtx = frame.getContext('2d'); frameCtx.imageSmoothingEnabled = false;
+    frameCtx.drawImage(source, 0, 0);
+    frameCtx.globalCompositeOperation = 'source-in'; frameCtx.fillStyle = color; frameCtx.fillRect(0, 0, width, height);
+    frameCtx.globalCompositeOperation = 'source-over';
+    return frame;
+  });
+}
+
+function coolerRgbFrame(image) {
+  prepareCoolerRgbFrames(image);
+  if (coolerRgbCache.source !== image || !coolerRgbCache.frames.length) return null;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const index = Math.floor(now / 80) % coolerRgbCache.frames.length;
+  return { canvas: coolerRgbCache.frames[index], index };
+}
 const VISUALS = {
   insulina: { width: 24, height: 8 },
   arremesso_aleatorio: { width: 34, height: 28 },
@@ -14,7 +41,14 @@ const VISUALS = {
 
 export class Projectile {
   constructor() { this.active = false; this.kind = ''; this.hitList = []; this.hits = new Map(); this.weapon = null; this.sprite = null; this.style = ''; this.spinAngle = 0; this.homingTarget = null; this.homingSteerT = 0; this.homingRange = 0; }
-  _loadSprite(path) { if (spriteCache.has(path)) return spriteCache.get(path); const img = new Image(); img.decoding = 'async'; img.src = path; spriteCache.set(path, img); return img; }
+  _loadSprite(path) {
+    if (spriteCache.has(path)) return spriteCache.get(path);
+    const img = new Image(); img.decoding = 'async';
+    if (path.includes('cooler-rgb-pixel')) img.onload = () => prepareCoolerRgbFrames(img);
+    img.src = path; spriteCache.set(path, img);
+    if (path.includes('cooler-rgb-pixel') && img.complete) prepareCoolerRgbFrames(img);
+    return img;
+  }
   initLinear(x, y, ang, w, color, item = null, extraBounces = 0, sprite = null, style = '') {
     const s = w.stats, v = VISUALS[w.id] || {};
     this.active = true; this.kind = 'linear'; this.weapon = w; this.weaponId = w.id; this.style = style;
@@ -162,23 +196,21 @@ export class Projectile {
   drawOrbit(ctx) {
     ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.ang); ctx.imageSmoothingEnabled = false;
     if (this.weaponId === 'cooler_rgb') {
-      if (this.sprite?.complete && this.sprite.naturalWidth) {
+      const cached = this.sprite?.complete && this.sprite.naturalWidth ? coolerRgbFrame(this.sprite) : null;
+      if (cached) {
         const size = Math.max(26, this.r * 2.85);
         const ratio = this.sprite.naturalWidth / this.sprite.naturalHeight;
         const dw = ratio >= 1 ? size : size * ratio, dh = ratio >= 1 ? size / ratio : size;
-        const hue = (performance.now() * 0.06) % 360;
-        const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.06;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const pulse = 1 + Math.sin(now * 0.012) * 0.06;
         ctx.save();
-        ctx.globalAlpha = 0.42;
-        ctx.filter = `blur(3px) hue-rotate(${hue}deg)`;
-        ctx.shadowColor = '#38f5ff'; ctx.shadowBlur = 14;
-        ctx.drawImage(this.sprite, -dw * 0.56 * pulse, -dh * 0.56 * pulse, dw * 1.12 * pulse, dh * 1.12 * pulse);
+        ctx.globalAlpha = 0.14; ctx.fillStyle = ARGB_COLORS[cached.index];
+        ctx.beginPath(); ctx.arc(0, 0, size * 0.7 * pulse, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.1; ctx.beginPath(); ctx.arc(0, 0, size * 0.92 * pulse, 0, TAU); ctx.fill();
         ctx.restore();
         ctx.save();
         ctx.rotate(this.spinAngle);
-        ctx.filter = `hue-rotate(${hue}deg)`;
-        ctx.shadowColor = '#38f5ff'; ctx.shadowBlur = 7;
-        ctx.drawImage(this.sprite, -dw / 2, -dh / 2, dw, dh);
+        ctx.drawImage(cached.canvas, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
       }
     } else if (this.sprite?.complete && this.sprite.naturalWidth && this.weaponId === 'sentada') {

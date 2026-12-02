@@ -13,4 +13,4 @@ services:
       - key: CLIENT_URL
         sync: false
       - key: PATCH
-        value: 0.1.0
+        value: 0.1.1
