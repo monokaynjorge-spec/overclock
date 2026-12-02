@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A REBUNDACIA</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="ultimate-warning" aria-hidden="true"></div>
+    <div id="xpbar"><div id="xpfill"></div></div>
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="bar hp"><div id="hpfill" class="fill"></div><span id="hptext"></span></div>
+        <div class="meta">Nível <b id="lvl">1</b> &nbsp; Abates <b id="kills">0</b> &nbsp; <b id="wave">Parte 1 · Wave 1</b></div>
+      </div>
+      <div id="timer">00:00</div>
+      <div class="hud-right">
+        <button id="btn-mute" title="Mudo (M)">🔊</button>
+        <div id="debug"></div>
+      </div>
+    </div>
+    <aside id="build-panel" aria-label="Build atual da run"></aside>
+    <div id="ultimate-timer" class="hidden" aria-live="polite"></div>
+    <div class="hud-bottom">
+      <div class="gauge"><label>Dash</label><div class="bar small"><div id="dashfill" class="fill cyan"></div></div></div>
+      <div class="gauge"><label>Overclock <b id="ocx"></b></label><div class="bar small"><div id="ocfill" class="fill amber"></div></div></div>
+      <div class="gauge"><label>Ultimate (Q)</label><div class="bar small"><div id="ultfill" class="fill magenta"></div></div></div>
+    </div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="screens"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
