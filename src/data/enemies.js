@@ -1,19 +1,19 @@
 export const ENEMIES = {
-  triangle: { id: 'triangle', name: 'Triângulo', shape: 'triangle', color: '#ff2bd6', fill: '#ff2bd633', hp: 14, speed: 125, radius: 11, damage: 8, xp: 1, knock: 1.0 },
-  square: { id: 'square', name: 'Quadrado', shape: 'square', color: '#ff9a1f', fill: '#ff9a1f33', hp: 70, speed: 58, radius: 18, damage: 16, xp: 5, knock: 0.35 },
-  sprinter: { id: 'sprinter', name: 'Corredor', shape: 'diamond', color: '#17bfe8', fill: '#17bfe833', hp: 34, speed: 155, radius: 13, damage: 11, xp: 3, knock: 0.78 },
-  brute: { id: 'brute', name: 'Brutamontes', shape: 'hexagon', color: '#8c58d8', fill: '#8c58d833', hp: 180, speed: 46, radius: 23, damage: 25, xp: 9, knock: 0.24, elite: true },
+  triangle: { id: 'triangle', name: 'Triângulo', shape: 'triangle', color: '#ff2bd6', fill: '#ff2bd633', hp: 14, speed: 125, radius: 11, damage: 6, xp: 1, knock: 1.0 },
+  square: { id: 'square', name: 'Quadrado', shape: 'square', color: '#ff9a1f', fill: '#ff9a1f33', hp: 70, speed: 58, radius: 18, damage: 11, xp: 5, knock: 0.35 },
+  sprinter: { id: 'sprinter', name: 'Corredor', shape: 'diamond', color: '#17bfe8', fill: '#17bfe833', hp: 34, speed: 155, radius: 13, damage: 8, xp: 3, knock: 0.78 },
+  brute: { id: 'brute', name: 'Brutamontes', shape: 'hexagon', color: '#8c58d8', fill: '#8c58d833', hp: 180, speed: 46, radius: 23, damage: 17, xp: 9, knock: 0.24, elite: true },
   atirador: {
-    id: 'atirador', name: 'Atirador', shape: 'diamond', color: '#66d9ff', fill: '#66d9ff33', hp: 48, speed: 72, radius: 14, damage: 12, xp: 6, knock: 0.62,
-    ranged: { preferredRange: 470, cooldown: 3.2, telegraph: 0.72, speed: 420, range: 760, radius: 7, damage: 16, color: '#66d9ff', projectile: 'bolt' },
+    id: 'atirador', name: 'Atirador', shape: 'diamond', color: '#66d9ff', fill: '#66d9ff33', hp: 48, speed: 72, radius: 14, damage: 8, xp: 6, knock: 0.62,
+    ranged: { preferredRange: 470, cooldown: 3.2, telegraph: 0.72, speed: 420, range: 760, radius: 7, damage: 10, color: '#66d9ff', projectile: 'bolt' },
   },
   artilheiro: {
-    id: 'artilheiro', name: 'Artilheiro', shape: 'hexagon', color: '#ffad45', fill: '#ffad4533', hp: 118, speed: 42, radius: 20, damage: 19, xp: 11, knock: 0.35,
-    ranged: { preferredRange: 620, cooldown: 4.4, telegraph: 1.05, speed: 275, range: 920, radius: 15, damage: 30, color: '#ffad45', projectile: 'shell', splash: 42 },
+    id: 'artilheiro', name: 'Artilheiro', shape: 'hexagon', color: '#ffad45', fill: '#ffad4533', hp: 118, speed: 42, radius: 20, damage: 14, xp: 11, knock: 0.35,
+    ranged: { preferredRange: 620, cooldown: 4.4, telegraph: 1.05, speed: 275, range: 920, radius: 15, damage: 18, color: '#ffad45', projectile: 'shell', splash: 42 },
   },
   conjurador: {
-    id: 'conjurador', name: 'Conjurador', shape: 'triangle', color: '#d38cff', fill: '#d38cff33', hp: 82, speed: 58, radius: 16, damage: 15, xp: 10, knock: 0.48,
-    ranged: { preferredRange: 540, cooldown: 3.8, telegraph: 0.9, speed: 340, range: 680, radius: 10, damage: 22, color: '#d38cff', projectile: 'orb', spread: 0.1 },
+    id: 'conjurador', name: 'Conjurador', shape: 'triangle', color: '#d38cff', fill: '#d38cff33', hp: 82, speed: 58, radius: 16, damage: 11, xp: 10, knock: 0.48,
+    ranged: { preferredRange: 540, cooldown: 3.8, telegraph: 0.9, speed: 340, range: 680, radius: 10, damage: 14, color: '#d38cff', projectile: 'orb', spread: 0.1 },
   },
 };
 
@@ -49,11 +49,12 @@ export function spawnWeights(_t, wave = 1) {
   const weights = [['triangle', Math.max(3.2, 12 - (stage - 1) * 0.82)]];
   if (stage >= 2) weights.push(['square', Math.min(8, 1.2 + Math.max(0, stage - 2) * 0.68)]);
   if (stage >= 3) weights.push(['sprinter', Math.min(7, 1.1 + (stage - 3) * 0.62)]);
-  if (stage >= 4) weights.push(['atirador', Math.min(3.5, 0.8 + (stage - 4) * 0.34)]);
+  if (stage >= 11) weights.push(['atirador', Math.min(3.5, 0.8 + (stage - 11) * 0.34)]);
   if (stage >= 5) weights.push(['brute', Math.min(5, 0.8 + (stage - 5) * 0.42)]);
-  if (stage >= 8) weights.push(['artilheiro', Math.min(2.8, 0.55 + (stage - 8) * 0.24)]);
+  if (stage >= 11) weights.push(['artilheiro', Math.min(2.8, 0.55 + (stage - 11) * 0.24)]);
   if (stage >= 12) weights.push(['conjurador', Math.min(2.4, 0.45 + (stage - 12) * 0.2)]);
-  return weights;
+  // Defesa adicional para qualquer variante futura marcada como ranged.
+  return weights.filter(([id]) => stage > 10 || !ENEMIES[id]?.ranged);
 }
 
 export function targetCount(_time, wave = 1) { return maxAliveForWave(wave); }
@@ -63,14 +64,16 @@ export function scaling(t, wave = 1, averageLevel = 1) {
   const level = Math.max(1, Number(averageLevel) || 1);
   const levelDelta = Math.max(0, level - 1);
   const levelHpDmg = 1 + Math.min(0.82, levelDelta * 0.032);
+  const levelDmg = 1 + Math.min(0.42, levelDelta * 0.018);
   const levelSpeed = 1 + Math.min(0.16, levelDelta * 0.009);
   const earlyHp = 1 + Math.min(1.65, stage * 0.12);
-  const earlyDmg = 1 + Math.min(1.08, stage * 0.078);
+  const earlyDmg = 1 + Math.min(0.62, stage * 0.045);
   const post15 = Math.max(0, stage - 14);
   const post20 = Math.max(0, stage - 19);
   return {
     hp: (earlyHp + Math.min(0.25, time / 2400)) * Math.pow(1.055, post15) * Math.pow(1.035, post20) * levelHpDmg,
-    dmg: (earlyDmg + Math.min(0.18, time / 4200)) * Math.pow(1.065, post15) * Math.pow(1.045, post20) * levelHpDmg,
+    // Dano cresce mais devagar que HP e tem teto para evitar hitkill nas waves longas.
+    dmg: Math.min(2.35, (earlyDmg + Math.min(0.08, time / 7200)) * Math.pow(1.028, post15) * Math.pow(1.018, post20) * levelDmg),
     speed: Math.min(1.92, (1 + Math.min(0.38, stage * 0.026)) * Math.pow(1.018, post15) * Math.pow(1.026, post20) * levelSpeed),
     knockbackResistance: Math.min(0.85, 0.05 + stage * 0.038),
   };
@@ -88,7 +91,7 @@ export function bossDefinition(wave) {
   return {
     id: `boss-wave-${wave}`, name: `${palette.name} · WAVE ${wave}`, shape: 'boss',
     color: palette.color, fill: palette.fill, hp, speed: Math.min(196, 84 + tier * 12),
-    radius: Math.min(62, 38 + Math.min(24, tier * 2)), damage: Math.min(88, 20 + tier * 6),
+    radius: Math.min(62, 38 + Math.min(24, tier * 2)), damage: Math.min(44, 14 + tier * 4),
     xp: 32 + Math.max(0, tier - 1) * 18, knock: 0.12, boss: true,
     bossLevel: wave, bossTier: tier, bossVariant: variant + 1,
   };

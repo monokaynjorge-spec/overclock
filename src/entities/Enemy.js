@@ -40,11 +40,11 @@ export class Enemy {
       const count = Math.min(26, 10 + tier * 3), offset = world.time * 0.7;
       for (let i = 0; i < count; i++) {
         const angle = offset + i * TAU / count, speed = 270 + Math.min(130, tier * 9);
-        this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 10 + Math.min(4, tier * 0.3), damage: this.damage * 0.68, age: 0, active: true });
+        this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 10 + Math.min(4, tier * 0.3), damage: this.damage * 0.48, age: 0, active: true });
       }
       attack.phase = 'recover'; attack.timer = 0.34;
     } else if (attack.type === 'slam') {
-      this.bossHazard = { x: attack.targetX, y: attack.targetY, radius: 152 + Math.min(72, tier * 5), timer: 0.56, damage: this.damage * 0.95, resolved: false, fade: 0.3 };
+      this.bossHazard = { x: attack.targetX, y: attack.targetY, radius: 152 + Math.min(72, tier * 5), timer: 0.56, damage: this.damage * 0.72, resolved: false, fade: 0.3 };
       attack.phase = 'recover'; attack.timer = 0.34;
     } else {
       world.spawnBossMinions?.(this, Math.min(4, 2 + Math.floor(tier / 3)));
@@ -68,7 +68,9 @@ export class Enemy {
     const speed = ranged.speed, projectile = {
       x: this.x + Math.cos(telegraph.angle) * (this.r + 8), y: this.y + Math.sin(telegraph.angle) * (this.r + 8),
       vx: Math.cos(telegraph.angle) * speed, vy: Math.sin(telegraph.angle) * speed,
-      age: 0, distance: 0, maxDistance: ranged.range, r: ranged.radius, damage: this.damage * (ranged.damage / Math.max(1, this.def.damage)),
+      age: 0, distance: 0, maxDistance: ranged.range, r: ranged.radius,
+      // O dano do projétil usa o mesmo escalonamento da unidade uma única vez.
+      damage: ranged.damage * (this.damage / Math.max(1, this.def.damage)),
       color: ranged.color, type: ranged.projectile, splash: ranged.splash || 0, source: { damage: this.damage, knockbackResistance: this.knockbackResistance, def: this.def }, active: true,
     };
     world.spawnEnemyProjectile?.(projectile);
