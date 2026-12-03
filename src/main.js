@@ -147,7 +147,7 @@ async function startRun(requestedSelection = null) {
     world.coinRunEnabled = runAuth.ok;
     document.getElementById('coin-counter')?.classList.toggle('hidden', !world.coinRunEnabled);
     const accountBadge = document.getElementById('account-badge');
-    if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}${NetworkProfile.isBetaTester ? ' <b class="beta-badge">BETA</b>' : ''}`;
+    if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}`;
     for (const e of world.enemies) world.enemyPool.push(e);
     world.enemies.length = 0;
     input.setControlMode(save.data.settings.controlMode);
@@ -193,6 +193,7 @@ function pauseGame() {
 
 function finalizeRun(reason) {
   if (world.runFinalized || !world.player) return null;
+  // world.time só avança em simulate(), chamado apenas em PLAYING: Pause, menu e level-up não contam.
   const p = world.player, t = world.time, st = save.data.stats;
   world.runFinalized = true;
   const record = t > st.bestTime;

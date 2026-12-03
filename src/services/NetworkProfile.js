@@ -14,6 +14,14 @@ const writePendingCoinClaim = (value) => { try { if (value) localStorage.setItem
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const formatTime = (seconds) => `${String(Math.floor(Math.max(0, Number(seconds) || 0) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, Number(seconds) || 0) % 60)).padStart(2, '0')}`;
 const characterName = (value) => String(value ?? '').toUpperCase() === 'O DIRETOR' ? 'ALEJANDRO' : String(value ?? '').toUpperCase();
+/** Tempo acumulado no formato "3h 42min" / "42min 07s". */
+export function formatPlaytime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), secs = total % 60;
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}min`;
+  if (minutes > 0) return `${minutes}min ${String(secs).padStart(2, '0')}s`;
+  return `${secs}s`;
+}
 
 function normalizePlayer(player = {}) {
   return {
@@ -31,11 +39,12 @@ async function parseResponse(response) {
 }
 
 export const NetworkProfile = {
-  token: '', player: null, online: false, ranking: [], runToken: '',
+  token: '', player: null, online: false, ranking: [], playtimeRanking: [], runToken: '',
   get username() { return this.player?.username || ''; },
   get authenticated() { return Boolean(this.token && this.player); },
   get isBetaTester() { return Boolean(this.player?.isBetaTester); },
   get coins() { return this.player?.coins || 0; },
+  get totalPlaytimeSeconds() { return Math.max(0, Math.floor(Number(this.player?.totalPlaytimeSeconds) || 0)); },
   get unlockedItems() { return this.player?.unlocked_items || [...DEFAULT_UNLOCKED_ITEMS]; },
   get profile1() { return this.player?.profiles?.profile1 || { ...PROFILE_DEFAULTS.profile1 }; },
   authHeaders() { return this.token ? { Authorization: `Bearer ${this.token}` } : {}; },
@@ -56,6 +65,7 @@ export const NetworkProfile = {
     if (!(await this.refreshPlayer())) { this.logout(); return false; }
     await this.flushPendingCoinClaim();
     await this.loadRanking();
+    await this.loadPlaytimeRanking();
     return true;
   },
   async authenticate(mode, username, password) {
@@ -66,13 +76,17 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl(`/api/auth/${mode}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUsername, password }) });
       const { value } = await parseResponse(response);
       if (!response.ok) return { ok: false, message: value.message || 'Não foi possível autenticar.' };
-      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingCoinClaim(); await this.loadRanking(); return { ...value, player: this.player };
+      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingCoinClaim(); await this.loadRanking(); await this.loadPlaytimeRanking(); return { ...value, player: this.player };
     } catch { return { ok: false, message: 'Servidor indisponível. Tente novamente em instantes.' }; }
   },
-  logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.runToken = ''; writeToken(''); },
+  logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.playtimeRanking = []; this.runToken = ''; writeToken(''); },
   async loadRanking() {
     try { const response = await fetch(apiUrl('/api/ranking'), { cache: 'no-store' }); const { value } = await parseResponse(response); this.ranking = value.ranking || []; return this.ranking; }
     catch { this.ranking = []; return this.ranking; }
+  },
+  async loadPlaytimeRanking() {
+    try { const response = await fetch(apiUrl('/api/ranking/playtime'), { cache: 'no-store' }); const { value } = await parseResponse(response); this.playtimeRanking = value.playtime || []; return this.playtimeRanking; }
+    catch { this.playtimeRanking = []; return this.playtimeRanking; }
   },
   async startRun() {
     if (!this.authenticated && !(await this.restoreSession())) return { ok: false, skipped: true };
@@ -117,7 +131,7 @@ export const NetworkProfile = {
     return result;
   },
   async buyItem(itemId) {
-    if (!this.authenticated || !this.isBetaTester) return { ok: false, message: 'A loja está disponível apenas no modo BETA.' };
+    if (!this.authenticated) return { ok: false, message: 'Faça login para comprar na loja.' };
     try {
       const response = await fetch(apiUrl('/api/store/buy'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ itemId }),
@@ -151,5 +165,9 @@ export const NetworkProfile = {
   rankingHtml() {
     if (!this.ranking.length) return '<p class="ranking-empty">Nenhuma pontuação online registrada ainda.</p>';
     return `<div class="ranking-table"><div class="ranking-row ranking-head"><span>#</span><span>Jogador</span><span>Pontos</span><span>Personagem</span><span>Cenário</span><span>Tempo</span><span>Wave</span></div>${this.ranking.slice(0, 10).map((r, i) => { const run = r.lastRun || r; const time = run.time ?? run.time_seconds; return `<div class="ranking-row"><span>${i + 1}</span><strong>${esc(r.nickname || r.player_name)}</strong><b>${Number(r.score || 0).toLocaleString('pt-BR')}</b><span class="character-name">${esc(characterName(r.character || run.character))}</span><span>${esc(run.scenario || '—')}</span><span>${formatTime(time)}</span><span>Wave ${Math.max(1, Math.floor(Number(run.wave) || 1))}</span></div>`; }).join('')}</div>`;
+  },
+  playtimeRankingHtml() {
+    if (!this.playtimeRanking.length) return '<p class="ranking-empty">Nenhum tempo jogado registrado ainda.</p>';
+    return `<div class="ranking-table playtime"><div class="ranking-row ranking-head playtime"><span>#</span><span>Jogador</span><span>Tempo total jogado</span></div>${this.playtimeRanking.slice(0, 10).map((r, i) => `<div class="ranking-row playtime"><span>${i + 1}</span><strong>${esc(r.username)}</strong><b>${formatPlaytime(r.totalPlaytimeSeconds)}</b></div>`).join('')}</div>`;
   },
 };

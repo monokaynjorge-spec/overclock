@@ -77,7 +77,7 @@ const parseToken = (token) => {
   } catch { return null; }
 };
 const bearer = (req) => String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
-const PLAYER_FIELDS = 'id, username, coins, unlocked_items, profiles';
+const PLAYER_FIELDS = 'id, username, coins, unlocked_items, profiles, total_playtime_seconds';
 function presentPlayer(row) {
   const isBetaTester = usernameLower(row.username) === 'jorgekayaki';
   const unlocked = Array.isArray(row.unlocked_items) ? row.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS];
@@ -87,9 +87,11 @@ function presentPlayer(row) {
     isBetaTester,
     // Saldo real de qualquer jogador autenticado; contas comuns não são mais zeradas.
     coins: row.coins == null ? (isBetaTester ? 500 : 0) : Math.max(0, Math.floor(Number(row.coins) || 0)),
-    unlocked_items: isBetaTester ? [...new Set([...unlocked, ...DEFAULT_UNLOCKED_ITEMS])] : [],
-    profiles: isBetaTester && row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
+    // Inventário real de todos: a Grocery Store é aberta para qualquer conta autenticada.
+    unlocked_items: [...new Set([...unlocked, ...DEFAULT_UNLOCKED_ITEMS])],
+    profiles: row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
       ? row.profiles : structuredClone(PROFILE_DEFAULTS),
+    totalPlaytimeSeconds: Math.max(0, Math.floor(Number(row.total_playtime_seconds) || 0)),
   };
 }
 async function playerFromRow(row) {
@@ -122,6 +124,7 @@ function route(pathname, method) {
   if (pathname === '/api/store/buy' && method === 'POST') return 'store-buy';
   if (pathname === '/api/player/profile' && method === 'POST') return 'player-profile';
   if (pathname === '/api/ranking' && method === 'GET') return 'ranking-get';
+  if (pathname === '/api/ranking/playtime' && method === 'GET') return 'ranking-playtime';
   if (pathname === '/api/score' && method === 'POST') return 'score-post';
   return null;
 }
@@ -218,7 +221,6 @@ const server = createServer(async (req, res) => {
     if (kind === 'store-buy') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para comprar itens.');
-      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'A Grocery Store está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const itemId = String(payload.itemId || '');
       const item = STORE_ITEM_BY_ID[itemId];
@@ -264,6 +266,16 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true, player: await playerFromRow(updated) });
     }
     if (kind === 'ranking-get') return json(res, 200, { ok: true, patch: PATCH_VERSION, ranking: await rankingRows() });
+    if (kind === 'ranking-playtime') {
+      const { data, error } = await supabase.from('players')
+        .select('id, username, total_playtime_seconds')
+        .order('total_playtime_seconds', { ascending: false }).order('username', { ascending: true }).limit(50);
+      if (error) throw error;
+      return json(res, 200, {
+        ok: true,
+        playtime: (data || []).map((row) => ({ id: row.id, username: row.username, totalPlaytimeSeconds: Math.max(0, Math.floor(Number(row.total_playtime_seconds) || 0)) })),
+      });
+    }
     if (kind === 'score-post') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para enviar sua pontuação.');

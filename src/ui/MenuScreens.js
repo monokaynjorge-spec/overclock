@@ -1,4 +1,4 @@
-import { NetworkProfile } from '../services/NetworkProfile.js';
+import { NetworkProfile, formatPlaytime } from '../services/NetworkProfile.js';
 import { ProfileStoreScreens } from './ProfileStoreScreens.js';
 import { WEAPONS, MAX_WEAPON_LEVEL } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
@@ -191,7 +191,7 @@ export class MenuScreens {
   }
 
   _networkHtml() {
-    return `<section class="network-box"><h3>Conta autenticada ${this.network.isBetaTester ? '<span class="beta-badge">BETA</span>' : ''}</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><button type="button" class="btn small logout">Sair</button></section>`;
+    return `<section class="network-box"><h3>Conta autenticada</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><p class="sub">⏱ Tempo total jogado: <b>${formatPlaytime(this.network.totalPlaytimeSeconds)}</b></p><button type="button" class="btn small logout">Sair</button></section>`;
   }
 
   _authHtml() {
@@ -224,12 +224,14 @@ export class MenuScreens {
   }
 
   async _refreshRanking() {
-    await this.network.loadRanking();
+    await Promise.all([this.network.loadRanking(), this.network.loadPlaytimeRanking()]);
     const content = this.root.querySelector('.ranking-content');
     if (content) content.innerHTML = this.network.rankingHtml();
+    const playtime = this.root.querySelector('.playtime-ranking-content');
+    if (playtime) playtime.innerHTML = this.network.playtimeRankingHtml();
   }
 
-  _rankingHtml() { return `<section class="ranking"><h3>Ranking online</h3><div class="ranking-content">${this.network.rankingHtml()}</div></section>`; }
+  _rankingHtml() { return `<section class="ranking"><h3>Ranking online</h3><div class="ranking-content">${this.network.rankingHtml()}</div><h3 class="ranking-playtime-title">Ranking de tempo jogado</h3><div class="playtime-ranking-content">${this.network.playtimeRankingHtml()}</div></section>`; }
 
   _runBuildHtml(player) {
     if (!player) return '';
@@ -275,7 +277,7 @@ export class MenuScreens {
     this.hideAll();
     this.menu.classList.add('menu-screen');
     this.menu.innerHTML = `<main class="panel menu-panel">
-      <div class="account-badge">👤 <b>${esc(this.network.username)}</b>${this.network.isBetaTester ? '<span class="beta-badge">BETA</span>' : ''}</div><h1 class="logo">A REBUNDACIA</h1>
+      <div class="account-badge">👤 <b>${esc(this.network.username)}</b></div><h1 class="logo">A REBUNDACIA</h1>
       <p class="sub menu-intro">Sobreviva à horda. Passe raspando nos inimigos durante o Dash para ativar o Overclock.</p>
       <section class="overclock-explainer"><h2>O que é o Overclock?</h2><p>É o multiplicador de combate da run: ao acertar um inimigo de raspão durante o Dash, você ativa o Overclock, zera a recarga do Dash, carrega parte da Ultimate e recebe um multiplicador de cadência, dano crítico e efeitos visuais enquanto a carga estiver ativa. Encadeie novas raspadas antes do fim para aumentar o combo até <b>x6</b>.</p></section>
       <p class="menu-warning" role="note">Este jogo não contem imagens ou identidades de pessoas reais ou que não conscentiram o uso da mesma para INSPIRAÇÃO e nada além disso!</p>
@@ -295,7 +297,7 @@ export class MenuScreens {
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
     </main>`;
-    if (this.network.isBetaTester) this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
+    if (this.network.authenticated) this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
     this.menu.querySelectorAll('[data-core]').forEach((button) => {
       button.onclick = () => { this.selectedId = button.dataset.core; this.showMenu(onPlay); };
     });

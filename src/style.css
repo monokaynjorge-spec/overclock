@@ -387,3 +387,9 @@ canvas.profile-editor-preview{width:100%;height:100%;max-width:100%;image-render
 #coin-counter { display: inline-flex; align-items: center; gap: 6px; }
 .store-balance { display: inline-flex; align-items: center; gap: 5px; }
 .profile-summary-actions .coin-icon-inline { margin-right: 2px; }
+
+/* Ranking de tempo jogado (aba compacta) */
+.ranking-playtime-title{margin-top:14px !important}
+.ranking-table.playtime{min-width:0}
+.ranking-row.playtime{grid-template-columns:24px 1.6fr 1fr}
+.playtime-ranking-content{max-height:180px;overflow:auto}
