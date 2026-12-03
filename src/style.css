@@ -361,3 +361,19 @@ canvas.profile-editor-preview{width:100%;height:100%;max-width:100%;image-render
   #timer { font-size: 22px; padding: 4px 7px; }
   .gauge { padding: 4px 5px 5px; }
 }
+
+/* Coin 8-bit: escala nearest e alpha preservado em todos os contextos da economia. */
+.coin-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  vertical-align: middle;
+}
+.coin-icon-hud { width: 25px; height: 19px; }
+.coin-icon-inline { width: 18px; height: 14px; }
+.coin-icon-store { width: 28px; height: 21px; }
+#coin-counter { display: inline-flex; align-items: center; gap: 6px; }
+.store-balance { display: inline-flex; align-items: center; gap: 5px; }
+.profile-summary-actions .coin-icon-inline { margin-right: 2px; }

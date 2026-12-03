@@ -87,11 +87,12 @@ export function bossDefinition(wave) {
     { name: 'DIRETORIA FINAL', color: '#b44cff', fill: '#b44cff33' },
     { name: 'ANOMALIA DA REBUNDACIA', color: '#20d4e8', fill: '#20d4e833' },
   ][variant];
-  const hp = Math.round(1500 * Math.pow(1.42, tier - 1));
+  // Cada marco de 10 waves aumenta a pressão do boss, sem depender apenas do dano.
+  const hp = Math.round(1700 * Math.pow(1.46, tier - 1));
   return {
     id: `boss-wave-${wave}`, name: `${palette.name} · WAVE ${wave}`, shape: 'boss',
     color: palette.color, fill: palette.fill, hp, speed: Math.min(196, 84 + tier * 12),
-    radius: Math.min(62, 38 + Math.min(24, tier * 2)), damage: Math.min(44, 14 + tier * 4),
+    radius: Math.min(62, 38 + Math.min(24, tier * 2)), damage: Math.min(52, 18 + tier * 5),
     xp: 32 + Math.max(0, tier - 1) * 18, knock: 0.12, boss: true,
     bossLevel: wave, bossTier: tier, bossVariant: variant + 1,
   };

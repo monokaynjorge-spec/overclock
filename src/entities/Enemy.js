@@ -13,9 +13,13 @@ export class Enemy {
     this.maxHp = def.hp * sc.hp; this.hp = this.maxHp;
     this.speed = def.speed * sc.speed * (0.9 + Math.random() * 0.2);
     this.damage = def.damage * sc.dmg;
+    const bossTier = def.boss ? (def.bossTier || 1) : 0;
+    // A pressão sobe a cada boss, mas o contato tem teto para evitar hitkill absurdo.
+    if (def.boss) this.damage = Math.min(58, this.damage);
     this.knockbackResistance = Math.min(0.96, (sc.knockbackResistance || 0) + (def.boss ? 0.1 : 0) + (def.elite ? 0.08 : 0) + (def.heavy ? 0.04 : 0));
     this.flash = 0; this.phase = Math.random() * TAU; this.rot = Math.random() * TAU;
-    this.bossAttack = null; this.bossAttackIndex = 0; this.bossAttackCooldown = def.boss ? 1.45 : 0;
+    this.bossAttack = null; this.bossAttackIndex = 0;
+    this.bossAttackCooldown = def.boss ? Math.max(0.62, 1.35 - (bossTier - 1) * 0.12) : 0;
     this.bossProjectiles = []; this.bossHazard = null; this.bossMinion = false;
     this.rangedCooldown = def.ranged ? Math.random() * (def.ranged.cooldown * 0.65) + 0.7 : 0;
     this.rangedTelegraph = null; this.rangedShotCount = 0;
@@ -27,7 +31,9 @@ export class Enemy {
     const tier = this.def.bossTier || 1;
     const attacks = tier === 1 ? ['charge', 'slam'] : tier === 2 ? ['charge', 'burst', 'slam'] : ['charge', 'burst', 'slam', 'summon'];
     const type = attacks[this.bossAttackIndex++ % attacks.length], player = world.player;
-    this.bossAttack = { type, phase: 'telegraph', timer: type === 'burst' ? 0.66 : type === 'summon' ? 0.78 : 0.74, targetX: player.x, targetY: player.y, dx: 0, dy: 0 };
+    const pressure = Math.min(0.24, Math.max(0, tier - 1) * 0.035);
+    const telegraph = type === 'burst' ? Math.max(0.44, 0.66 - pressure) : type === 'summon' ? Math.max(0.54, 0.78 - pressure) : Math.max(0.5, 0.74 - pressure);
+    this.bossAttack = { type, phase: 'telegraph', timer: telegraph, targetX: player.x, targetY: player.y, dx: 0, dy: 0 };
     world.audio?.bossTelegraph?.();
   }
 
@@ -110,10 +116,11 @@ export class Enemy {
       this.bossAttack.timer -= dt;
       if (this.bossAttack.timer <= 0) {
         if (this.bossAttack.phase === 'telegraph') this._releaseBossAttack(world);
-        else if (this.bossAttack.phase === 'dash') { this.bossAttack.phase = 'recover'; this.bossAttack.timer = 0.45; this.vx *= 0.35; this.vy *= 0.35; }
+        else if (this.bossAttack.phase === 'dash') { this.bossAttack.phase = 'recover'; this.bossAttack.timer = Math.max(0.24, 0.45 - (this.def.bossTier || 1) * 0.025); this.vx *= 0.35; this.vy *= 0.35; }
         else {
           this.bossAttack = null;
-          this.bossAttackCooldown = Math.max(1.9, 3.65 - (this.def.bossTier || 1) * 0.15);
+          // Cooldown menor em cada bloco de 10 waves, com piso para manter leitura.
+          this.bossAttackCooldown = Math.max(1.05, 2.05 - (this.def.bossTier || 1) * 0.15);
         }
       }
     }
