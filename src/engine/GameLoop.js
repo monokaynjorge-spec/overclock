@@ -1,6 +1,6 @@
 export const STEP = 1 / 60;
 
-/** Passo fixo de 60 Hz com acumulador, hitstop e câmera lenta (em tempo real). */
+/** Loop desacoplado do refresh: renderiza em todo requestAnimationFrame e usa subpassos só para estabilidade da simulação. */
 export class GameLoop {
   constructor(update, render) {
     this.update = update;
@@ -25,20 +25,22 @@ export class GameLoop {
 
   _frame(now) {
     requestAnimationFrame(this._frame);
-    const real = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    // Limitamos apenas o salto após uma pausa da aba, sem impor teto de FPS nem descartar o acumulador em condições normais.
+    const real = Math.min(0.25, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (real > 0) this.fps += (1 / real - this.fps) * 0.05;
+    if (real > 0) this.fps += (1 / real - this.fps) * Math.min(1, real * 5);
 
     let sim = real;
-    if (this.hitstopT > 0) { this.hitstopT -= real; sim = 0; }
+    if (this.hitstopT > 0) { this.hitstopT = Math.max(0, this.hitstopT - real); sim = 0; }
     else if (this.slowT > 0) {
       this.slowT -= real;
       if (this.slowT <= 0) { this.slowT = 0; this.timeScale = 1; }
     }
     this.acc += sim * this.timeScale;
-    let n = 0;
-    while (this.acc >= STEP && n < 5) { this.update(STEP); this.acc -= STEP; n++; }
-    if (n === 5) this.acc = 0;
+    let steps = 0;
+    // Mais subpassos evitam que dash, colisões e hordas percam tempo após um frame lento.
+    while (this.acc >= STEP && steps < 16) { this.update(STEP); this.acc -= STEP; steps++; }
+    if (steps === 16) this.acc = Math.min(this.acc, STEP);
     this.render(real);
   }
 }
