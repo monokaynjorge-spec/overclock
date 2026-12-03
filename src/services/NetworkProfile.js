@@ -90,7 +90,7 @@ export const NetworkProfile = {
     } catch { return { ok: false, skipped: true }; }
   },
   async claimRunCoins({ coins, elapsedSeconds, kills }) {
-    if (!this.authenticated || !this.isBetaTester || !this.runToken) return { ok: false, skipped: true, applied: 0 };
+    if (!this.authenticated || !this.runToken) return { ok: false, skipped: true, applied: 0 };
     const claim = { playerId: this.player?.id || '', runToken: this.runToken, coins: Math.max(0, Math.floor(Number(coins) || 0)), elapsedSeconds: Math.max(0, Math.floor(Number(elapsedSeconds) || 0)), kills: Math.max(0, Math.floor(Number(kills) || 0)) };
     writePendingCoinClaim(claim);
     try {
@@ -108,7 +108,7 @@ export const NetworkProfile = {
   },
   async flushPendingCoinClaim() {
     const pending = readPendingCoinClaim();
-    if (!pending || !this.authenticated || !this.isBetaTester || pending.playerId !== this.player?.id) return { ok: true, skipped: true };
+    if (!pending || !this.authenticated || pending.playerId !== this.player?.id) return { ok: true, skipped: true };
     const previousRunToken = this.runToken;
     this.runToken = pending.runToken;
     const result = await this.claimRunCoins(pending);

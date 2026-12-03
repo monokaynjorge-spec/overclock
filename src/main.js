@@ -74,6 +74,41 @@ function toggleMute() {
   hud.setMuted(audio.muted); screens.syncAudio();
 }
 
+// ---------- caches de desenho (sem alocação por frame) ----------
+const glowCache = new Map();
+const GLOW_SIZE = 64;
+function colorWithAlpha(color, alpha) {
+  const value = String(color || '#ffffff');
+  if (value[0] === '#' && (value.length === 7 || value.length === 4)) {
+    const hex = value.length === 4 ? value[1] + value[1] + value[2] + value[2] + value[3] + value[3] : value.slice(1);
+    const n = parseInt(hex, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+  return `rgba(255,255,255,${alpha})`;
+}
+/** Glow de projéteis em canvas offscreen: substitui shadowBlur no caminho quente. */
+function glowFor(color) {
+  let glow = glowCache.get(color);
+  if (glow) return glow;
+  glow = document.createElement('canvas'); glow.width = GLOW_SIZE; glow.height = GLOW_SIZE;
+  const g = glow.getContext('2d'), half = GLOW_SIZE / 2;
+  const grad = g.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, colorWithAlpha(color, 0.85)); grad.addColorStop(0.32, colorWithAlpha(color, 0.5)); grad.addColorStop(1, colorWithAlpha(color, 0));
+  g.fillStyle = grad; g.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
+  if (glowCache.size > 12) glowCache.delete(glowCache.keys().next().value);
+  glowCache.set(color, glow);
+  return glow;
+}
+const vignetteCache = new Map();
+const puddleGradientCache = new Map();
+/** Compacta arrays no lugar, sem criar um novo array a cada subpasso. */
+function compact(list, keep) {
+  let write = 0;
+  for (let i = 0; i < list.length; i++) { const item = list[i]; if (keep(item)) list[write++] = item; }
+  list.length = write;
+  return list;
+}
+
 // ---------- canvas ----------
 let dpr = 1;
 function resize() {
@@ -81,6 +116,9 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  // Redimensionar o canvas zera o estado do contexto: reaplicamos o filtro pixelado.
+  ctx.imageSmoothingEnabled = false;
+  vignetteCache.clear();
   camera.resize(w, h);
 }
 window.addEventListener('resize', resize);
@@ -106,7 +144,7 @@ async function startRun(requestedSelection = null) {
   }
   try {
     const runAuth = await NetworkProfile.startRun();
-    world.coinRunEnabled = NetworkProfile.isBetaTester && runAuth.ok;
+    world.coinRunEnabled = runAuth.ok;
     document.getElementById('coin-counter')?.classList.toggle('hidden', !world.coinRunEnabled);
     const accountBadge = document.getElementById('account-badge');
     if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}${NetworkProfile.isBetaTester ? ' <b class="beta-badge">BETA</b>' : ''}`;
@@ -200,8 +238,10 @@ world.nearestEnemy = (x, y, range) => {
   }
   return best;
 };
+const livingScratch = [];
 world.densestHordeTarget = (x, y) => {
-  const living = world.enemies.filter((enemy) => enemy.alive);
+  const living = livingScratch; living.length = 0;
+  for (const enemy of world.enemies) if (enemy.alive) living.push(enemy);
   if (!living.length) return null;
   const clusterRadius = 420, radiusSq = clusterRadius * clusterRadius;
   let bestScore = -Infinity, target = null;
@@ -268,30 +308,39 @@ function circleHitsRect(circle, rect) {
 }
 
 function updateEnemyProjectiles(dt) {
-  const p = world.player, arena = world.arena;
-  for (const projectile of world.enemyProjectiles) {
+  const p = world.player, arena = world.arena, obstacles = world.office.obstacles, list = world.enemyProjectiles;
+  let write = 0;
+  for (let i = 0; i < list.length; i++) {
+    const projectile = list[i];
     if (!projectile.active) continue;
-    const step = Math.hypot(projectile.vx, projectile.vy) * dt;
+    const step = Math.sqrt(projectile.vx * projectile.vx + projectile.vy * projectile.vy) * dt;
     projectile.x += projectile.vx * dt; projectile.y += projectile.vy * dt;
     projectile.age += dt; projectile.distance += step;
     if (projectile.age > 5 || projectile.distance >= projectile.maxDistance || projectile.x < projectile.r || projectile.y < projectile.r || projectile.x > arena.w - projectile.r || projectile.y > arena.h - projectile.r) {
       projectile.active = false; continue;
     }
-    if (world.office.obstacles.some((obstacle) => circleHitsRect(projectile, obstacle))) {
+    let blocked = false;
+    for (let o = 0; o < obstacles.length; o++) if (circleHitsRect(projectile, obstacles[o])) { blocked = true; break; }
+    if (blocked) {
       projectile.active = false;
       world.particles.burst(projectile.x, projectile.y, projectile.color, 5, 120, 0.16, 1.5);
       continue;
     }
-    if (!p || p.dead || Math.hypot(projectile.x - p.x, projectile.y - p.y) > projectile.r + p.r) continue;
+    if (!p || p.dead) { list[write++] = projectile; continue; }
+    const pdx = projectile.x - p.x, pdy = projectile.y - p.y, reach = projectile.r + p.r;
+    if (pdx * pdx + pdy * pdy > reach * reach) { list[write++] = projectile; continue; }
     projectile.active = false;
     const hit = hurtPlayer(projectile.source, projectile.damage, projectile.x, projectile.y);
     if (hit && projectile.splash > 0) {
       world.particles.ring(projectile.x, projectile.y, projectile.color, projectile.splash, 0.3, 4);
     }
     world.particles.burst(projectile.x, projectile.y, projectile.color, 10, 240, 0.28, 2.2);
-    if (state === STATE.GAME_OVER) break;
+    if (state === STATE.GAME_OVER) {
+      for (let k = i + 1; k < list.length; k++) list[write++] = list[k];
+      break;
+    }
   }
-  world.enemyProjectiles = world.enemyProjectiles.filter((projectile) => projectile.active);
+  list.length = write;
 }
 
 function drawEnemyProjectiles(ctx, cam) {
@@ -299,7 +348,10 @@ function drawEnemyProjectiles(ctx, cam) {
     if (!projectile.active || !cam.inView(projectile.x, projectile.y, projectile.r + 18)) continue;
     ctx.save(); ctx.translate(projectile.x, projectile.y);
     const angle = Math.atan2(projectile.vy, projectile.vx), pulse = 1 + Math.sin(projectile.age * 24) * 0.12;
-    ctx.rotate(angle); ctx.globalAlpha = 0.9; ctx.shadowColor = projectile.color; ctx.shadowBlur = 14;
+    ctx.rotate(angle); ctx.globalAlpha = 0.9;
+    // Glow pré-renderizado: evita recalcular o desfoque de sombra a cada frame.
+    const glow = glowFor(projectile.color), glowSize = projectile.r * 6;
+    ctx.drawImage(glow, -glowSize / 2, -glowSize / 2, glowSize, glowSize);
     if (projectile.type === 'shell') {
       ctx.fillStyle = projectile.color; ctx.strokeStyle = '#fff0c2'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, projectile.r * pulse, 0, TAU); ctx.fill(); ctx.stroke();
@@ -550,18 +602,24 @@ function updateSpecialEffects(dt) {
       const d = Math.hypot(dx, dy) || 1; damageEnemy(enemy, pulse.damage, pulse.weaponId, dx / d, dy / d, 18, { pulse: true });
     }
   }
-  world.routerPulses = world.routerPulses.filter((pulse) => pulse.life > 0);
+  compact(world.routerPulses, (pulse) => pulse.life > 0);
   for (const puddle of world.thermalPuddles) puddle.life -= dt;
-  world.thermalPuddles = world.thermalPuddles.filter((puddle) => puddle.life > 0);
+  compact(world.thermalPuddles, (puddle) => puddle.life > 0);
   for (const arc of world.chainArcs) arc.life -= dt;
-  world.chainArcs = world.chainArcs.filter((arc) => arc.life > 0);
+  compact(world.chainArcs, (arc) => arc.life > 0);
 }
 
 function drawSpecialEffects(ctx, cam) {
   for (const puddle of world.thermalPuddles) {
     if (!cam.inView(puddle.x, puddle.y, puddle.radius + 8)) continue;
     const alpha = Math.min(0.72, puddle.life / 1.1); ctx.save(); ctx.translate(puddle.x, puddle.y); ctx.globalAlpha = alpha;
-    const g = ctx.createRadialGradient(0, 0, 3, 0, 0, puddle.radius); g.addColorStop(0, '#ffffff'); g.addColorStop(0.72, '#cbd5df'); g.addColorStop(1, 'rgba(174,188,201,0.08)'); ctx.fillStyle = g;
+    let g = puddleGradientCache.get(puddle.radius);
+    if (!g) {
+      g = ctx.createRadialGradient(0, 0, 3, 0, 0, puddle.radius); g.addColorStop(0, '#ffffff'); g.addColorStop(0.72, '#cbd5df'); g.addColorStop(1, 'rgba(174,188,201,0.08)');
+      if (puddleGradientCache.size > 16) puddleGradientCache.clear();
+      puddleGradientCache.set(puddle.radius, g);
+    }
+    ctx.fillStyle = g;
     ctx.beginPath(); ctx.ellipse(0, 0, puddle.radius, puddle.radius * 0.62, Math.sin(puddle.x) * 0.3, 0, TAU); ctx.fill(); ctx.strokeStyle = '#f5fbff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
   }
   for (const pulse of world.routerPulses) {
@@ -571,8 +629,10 @@ function drawSpecialEffects(ctx, cam) {
   }
   for (const arc of world.chainArcs) {
     const a = arc.a, b = arc.b; if (!cam.inView((a.x+b.x)/2, (a.y+b.y)/2, 80)) continue;
-    ctx.save(); ctx.globalAlpha = Math.max(0, arc.life / arc.max); ctx.strokeStyle = '#8edbff'; ctx.shadowColor = '#168dff'; ctx.shadowBlur = 12; ctx.lineWidth = 4; ctx.beginPath();
+    ctx.save(); const arcAlpha = Math.max(0, arc.life / arc.max); ctx.globalAlpha = arcAlpha; ctx.strokeStyle = '#8edbff'; ctx.lineWidth = 4; ctx.beginPath();
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d; ctx.moveTo(a.x, a.y); for (let i = 1; i < 5; i++) { const t = i / 5, wobble = Math.sin(i * 9 + world.time * 80) * 9; ctx.lineTo(a.x + dx * t + nx * wobble, a.y + dy * t + ny * wobble); } ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+    // Glow sem shadowBlur: segundo traço largo e translúcido sobre o mesmo path.
+    ctx.save(); ctx.globalAlpha = arcAlpha * 0.28; ctx.strokeStyle = '#168dff'; ctx.lineWidth = 13; ctx.stroke(); ctx.restore();
   }
 }
 
@@ -632,10 +692,10 @@ function updateC4(dt) {
         damageEnemy(e, charge.damage * falloff, 'chefe_c4', dx / (d || 1), dy / (d || 1), 560, { ultimate: true });
       }
     }
-    world.c4Charges = world.c4Charges.filter((charge) => charge.fuse !== Infinity);
+    compact(world.c4Charges, (charge) => charge.fuse !== Infinity);
   }
   for (const fx of world.c4Explosions) fx.life -= dt;
-  world.c4Explosions = world.c4Explosions.filter((fx) => fx.life > 0);
+  compact(world.c4Explosions, (fx) => fx.life > 0);
 }
 
 function drawC4(ctx, cam) {
@@ -906,8 +966,14 @@ function update(dt) {
 // ---------- render ----------
 let menuT = 0;
 function vignette(color, alpha) {
-  const w = camera.w, h = camera.h, g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) / 2);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, color);
+  const w = camera.w, h = camera.h, key = `${w}x${h}|${color}`;
+  let g = vignetteCache.get(key);
+  if (!g) {
+    g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) / 2);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, color);
+    if (vignetteCache.size > 16) vignetteCache.clear();
+    vignetteCache.set(key, g);
+  }
   ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
 }
 

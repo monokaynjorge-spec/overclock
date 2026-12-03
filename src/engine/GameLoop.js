@@ -1,4 +1,6 @@
-export const STEP = 1 / 60;
+// Simulação em 180 Hz: passos menores estabilizam dash, colisões e hordas sem travar o render.
+export const STEP = 1 / 180;
+const MAX_SUBSTEPS = 45;
 
 /** Loop desacoplado do refresh: renderiza em todo requestAnimationFrame e usa subpassos só para estabilidade da simulação. */
 export class GameLoop {
@@ -38,9 +40,9 @@ export class GameLoop {
     }
     this.acc += sim * this.timeScale;
     let steps = 0;
-    // Mais subpassos evitam que dash, colisões e hordas percam tempo após um frame lento.
-    while (this.acc >= STEP && steps < 16) { this.update(STEP); this.acc -= STEP; steps++; }
-    if (steps === 16) this.acc = Math.min(this.acc, STEP);
+    // Até 45 subpassos (0,25 s de simulação) evitam que dash, colisões e hordas percam tempo após um frame lento.
+    while (this.acc >= STEP && steps < MAX_SUBSTEPS) { this.update(STEP); this.acc -= STEP; steps++; }
+    if (steps === MAX_SUBSTEPS) this.acc = Math.min(this.acc, STEP);
     this.render(real);
   }
 }

@@ -85,7 +85,8 @@ function presentPlayer(row) {
     id: row.id,
     username: row.username,
     isBetaTester,
-    coins: isBetaTester ? (row.coins == null ? 500 : Math.max(0, Math.floor(Number(row.coins) || 0))) : 0,
+    // Saldo real de qualquer jogador autenticado; contas comuns não são mais zeradas.
+    coins: row.coins == null ? (isBetaTester ? 500 : 0) : Math.max(0, Math.floor(Number(row.coins) || 0)),
     unlocked_items: isBetaTester ? [...new Set([...unlocked, ...DEFAULT_UNLOCKED_ITEMS])] : [],
     profiles: isBetaTester && row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
       ? row.profiles : structuredClone(PROFILE_DEFAULTS),
@@ -178,12 +179,11 @@ const server = createServer(async (req, res) => {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para iniciar uma run sincronizada.');
       const token = createRunToken(player);
-      return json(res, 200, { ok: true, coinRunEnabled: player.isBetaTester, runToken: token, startedAt: Date.now(), player });
+      return json(res, 200, { ok: true, coinRunEnabled: true, runToken: token, startedAt: Date.now(), player });
     }
     if (kind === 'economy-claim') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para reivindicar moedas.');
-      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'A economia está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const run = parseToken(payload.runToken);
       if (!run || run.sub !== player.id || !run.runId || !Number.isFinite(run.startedAt)) {

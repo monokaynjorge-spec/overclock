@@ -64,8 +64,9 @@ export class OfficeMap {
       if (!resolved) break;
     }
   }
-  resolveCircleSliding(entity, radius = entity.r, onContact = null) {
-    const contacts = [];
+  resolveCircleSliding(entity, radius = entity.r, onContact = null, contacts = []) {
+    // O buffer opcional evita uma alocação por inimigo a cada subpasso.
+    contacts.length = 0;
     for (let pass = 0; pass < 2; pass++) for (const o of this.obstacles) {
       if (o.destroyed) continue;
       const nx = clamp(entity.x, o.x, o.x + o.w), ny = clamp(entity.y, o.y, o.y + o.h);

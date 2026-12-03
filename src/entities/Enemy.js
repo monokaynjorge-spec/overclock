@@ -4,6 +4,8 @@ let nextId = 1;
 const TAU = Math.PI * 2;
 let dragQueenSprite = null;
 const DRAG_QUEEN_CROP = { x: 366 / 1664, y: 342 / 2496, w: 891 / 1664, h: 1808 / 2496 };
+// Buffer reaproveitado: resolveCircleSliding não aloca um array por inimigo/subpasso.
+const obstacleContacts = [];
 
 export class Enemy {
   init(def, x, y, sc) {
@@ -101,10 +103,12 @@ export class Enemy {
     const telegraph = this.rangedTelegraph, ranged = this.def.ranged;
     if (!telegraph || !ranged) return;
     const pulse = 0.55 + 0.45 * Math.sin(world.time * 20), length = Math.min(ranged.range, 760);
-    ctx.save(); ctx.rotate(telegraph.angle); ctx.globalAlpha = 0.3 + pulse * 0.45;
-    ctx.strokeStyle = ranged.color; ctx.shadowColor = ranged.color; ctx.shadowBlur = 12; ctx.lineWidth = 3;
+    ctx.save(); ctx.rotate(telegraph.angle); const alpha = 0.3 + pulse * 0.45; ctx.globalAlpha = alpha;
+    ctx.strokeStyle = ranged.color; ctx.lineWidth = 3;
     ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(this.r + 6, 0); ctx.lineTo(length, 0); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha *= 0.7; ctx.fillStyle = ranged.color; ctx.beginPath(); ctx.arc(length, 0, 9 + pulse * 5, 0, TAU); ctx.fill(); ctx.restore();
+    // Glow barato: traço largo translúcido no mesmo path, sem shadowBlur.
+    ctx.globalAlpha = alpha * 0.22; ctx.lineWidth = 11; ctx.stroke();
+    ctx.globalAlpha = alpha * 0.7; ctx.fillStyle = ranged.color; ctx.beginPath(); ctx.arc(length, 0, 9 + pulse * 5, 0, TAU); ctx.fill(); ctx.restore();
   }
 
   _updateBossAttack(dt, world) {
@@ -135,6 +139,11 @@ export class Enemy {
       if (!projectile.active) continue;
       projectile.x += projectile.vx * dt; projectile.y += projectile.vy * dt; projectile.age += dt;
       if (projectile.age > 3.5 || projectile.x < 0 || projectile.y < 0 || projectile.x > world.arena.w || projectile.y > world.arena.h) projectile.active = false;
+    }
+    if (this.bossProjectiles.length > 8) {
+      let write = 0;
+      for (let i = 0; i < this.bossProjectiles.length; i++) { const projectile = this.bossProjectiles[i]; if (projectile.active) this.bossProjectiles[write++] = projectile; }
+      this.bossProjectiles.length = write;
     }
   }
 
@@ -173,7 +182,7 @@ export class Enemy {
   update(dt, world) {
     const p = world.player, def = this.def;
     let dx = p.x - this.x, dy = p.y - this.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
     const distanceBefore = d;
     dx /= d; dy /= d;
     if (def.shape === 'triangle') {
@@ -188,7 +197,7 @@ export class Enemy {
       this.routeCooldown = 0.2;
     }
     if (this.routePoint && this.stuckT > 0.3 && this.phaseT <= 0) {
-      const rx = this.routePoint.x - this.x, ry = this.routePoint.y - this.y, rd = Math.hypot(rx, ry);
+      const rx = this.routePoint.x - this.x, ry = this.routePoint.y - this.y, rd = Math.sqrt(rx * rx + ry * ry);
       if (rd > this.r * 1.5) { dx = rx / rd; dy = ry / rd; }
       else this.routePoint = null;
     }
@@ -249,13 +258,17 @@ export class Enemy {
       // Bosses não podem ser estacionados atrás de mobiliário ou pilares.
     } else {
       const canBreak = def.boss || def.heavy || def.elite || def.id === 'brute';
-      const contacts = canBreak ? [] : (world.office?.resolveCircleSliding(this, this.r) || []);
-      for (const obstacle of contacts) {
-        if (canBreak && obstacle.destructible) obstacle.destroyed = true;
-        else if (obstacle.destructible) world.office.damageObstacle(obstacle, dt * (def.id === 'square' ? 0.9 : 0.65));
+      // Inimigos que quebram móveis não deslizam: evitamos a consulta e a alocação.
+      if (!canBreak && world.office) {
+        const contacts = world.office.resolveCircleSliding(this, this.r, null, obstacleContacts);
+        for (let i = 0; i < contacts.length; i++) {
+          const obstacle = contacts[i];
+          if (obstacle.destructible) world.office.damageObstacle(obstacle, dt * (def.id === 'square' ? 0.9 : 0.65));
+        }
       }
     }
-    const distanceAfter = Math.hypot(p.x - this.x, p.y - this.y);
+    const adx = p.x - this.x, ady = p.y - this.y;
+    const distanceAfter = Math.sqrt(adx * adx + ady * ady);
     const progress = distanceBefore - distanceAfter;
     if (progress < Math.max(0.35, this.speed * dt * 0.06)) this.stuckT += dt;
     else this.stuckT = Math.max(0, this.stuckT - dt * 2.5);
