@@ -31,6 +31,7 @@ export const NetworkProfile = {
   token: '', player: null, online: false, ranking: [], runToken: '',
   get username() { return this.player?.username || ''; },
   get authenticated() { return Boolean(this.token && this.player); },
+  get isBetaTester() { return Boolean(this.player?.isBetaTester); },
   get coins() { return this.player?.coins || 0; },
   get unlockedItems() { return this.player?.unlocked_items || [...DEFAULT_UNLOCKED_ITEMS]; },
   get profile1() { return this.player?.profiles?.profile1 || { ...PROFILE_DEFAULTS.profile1 }; },
@@ -69,12 +70,13 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl('/api/economy/start-run'), { method: 'POST', headers: { ...this.authHeaders() } });
       const { value } = await parseResponse(response);
       if (!response.ok || !value.runToken) return { ok: false, message: value.message || 'Moedas da run não sincronizadas.' };
+      if (!value.coinRunEnabled) { this.runToken = ''; return { ok: false, skipped: true, coinRunEnabled: false, startedAt: value.startedAt }; }
       this.runToken = value.runToken;
-      return { ok: true, startedAt: value.startedAt };
+      return { ok: true, coinRunEnabled: true, startedAt: value.startedAt };
     } catch { return { ok: false, skipped: true }; }
   },
   async claimRunCoins({ coins, elapsedSeconds, kills }) {
-    if (!this.authenticated || !this.runToken) return { ok: false, skipped: true, applied: 0 };
+    if (!this.authenticated || !this.isBetaTester || !this.runToken) return { ok: false, skipped: true, applied: 0 };
     try {
       const response = await fetch(apiUrl('/api/economy/claim-coins'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
@@ -88,7 +90,7 @@ export const NetworkProfile = {
     } catch { return { ok: false, skipped: true }; }
   },
   async buyItem(itemId) {
-    if (!this.authenticated) return { ok: false, message: 'Entre na conta para comprar itens.' };
+    if (!this.authenticated || !this.isBetaTester) return { ok: false, message: 'A loja está disponível apenas no modo BETA.' };
     try {
       const response = await fetch(apiUrl('/api/store/buy'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ itemId }),
@@ -99,7 +101,7 @@ export const NetworkProfile = {
     } catch { return { ok: false, message: 'Loja indisponível no momento.' }; }
   },
   async saveProfile(config, slot = 'profile1') {
-    if (!this.authenticated) return { ok: false, message: 'Entre na conta para salvar o perfil.' };
+    if (!this.authenticated || !this.isBetaTester) return { ok: false, message: 'O Profile 1 está disponível apenas no modo BETA.' };
     try {
       const response = await fetch(apiUrl('/api/player/profile'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ slot, config }),

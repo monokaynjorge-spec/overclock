@@ -164,7 +164,7 @@ export class MenuScreens {
   }
 
   _networkHtml() {
-    return `<section class="network-box"><h3>Conta autenticada</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><button type="button" class="btn small logout">Sair</button></section>`;
+    return `<section class="network-box"><h3>Conta autenticada ${this.network.isBetaTester ? '<span class="beta-badge">BETA</span>' : ''}</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><button type="button" class="btn small logout">Sair</button></section>`;
   }
 
   _authHtml() {
@@ -233,7 +233,7 @@ export class MenuScreens {
     this.hideAll();
     this.menu.classList.add('menu-screen');
     this.menu.innerHTML = `<main class="panel menu-panel">
-      <h1 class="logo">A REBUNDACIA</h1>
+      <div class="account-badge">👤 <b>${esc(this.network.username)}</b>${this.network.isBetaTester ? '<span class="beta-badge">BETA</span>' : ''}</div><h1 class="logo">A REBUNDACIA</h1>
       <p class="sub menu-intro">Sobreviva à horda. Passe raspando nos inimigos durante o Dash para ativar o Overclock.</p>
       <p class="menu-warning" role="note">Este jogo não contem imagens ou identidades de pessoas reais ou que não conscentiram o uso da mesma para INSPIRAÇÃO e nada além disso!</p>
       <div class="class-picker">${Object.values(this.cores).map((item) => { const name = characterName(item.name); return `<div class="core-card-wrap"><button class="core-card ${item.id === core.id ? 'selected' : ''}" data-core="${item.id}" style="--c:${item.color}">${item.splash ? `<img class="core-splash" src="${item.splash}" alt="Splashart de ${esc(name)}">` : ''}<div class="core-copy"><strong class="character-name">${esc(name)}</strong><small>${esc(item.role)}</small><span class="character-weapon">${esc(item.weaponName)} · Ultimate: ${esc(item.ultimate)}</span></div></button>${item.id === core.id ? `<button type="button" class="profile-expand ${this.profileOpen ? 'is-open' : ''}" id="btn-profile" aria-expanded="${this.profileOpen ? 'true' : 'false'}" aria-label="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}" title="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}">⤢</button>` : ''}</div>`; }).join('')}</div>
@@ -252,7 +252,7 @@ export class MenuScreens {
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
     </main>`;
-    this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
+    if (this.network.isBetaTester) this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
     this.menu.querySelectorAll('[data-core]').forEach((button) => {
       button.onclick = () => { this.selectedId = button.dataset.core; this.showMenu(onPlay); };
     });
@@ -267,7 +267,7 @@ export class MenuScreens {
     this.menu.querySelector('#btn-play').onclick = () => { this.audio.click(); onPlay(this.cores[this.selectedId]); };
     this._bindAudio(this.menu);
     this._bindMusic(this.menu);
-    this.menu.querySelector('.logout')?.addEventListener('click', () => { this.network.logout(); this.showAuth(); });
+    this.menu.querySelectorAll('.logout').forEach((button) => button.addEventListener('click', () => { this.network.logout(); this.showAuth(); }));
     this._bindControlMode(this.menu);
     this.menu.classList.remove('hidden');
   }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS, STORE_ITEM_BY_ID } from './src/data/customItems.js';
+import { ALL_CUSTOM_ITEM_IDS, BODY_TYPES, DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS, STORE_ITEM_BY_ID } from './src/data/customItems.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3001;
@@ -79,21 +79,33 @@ const parseToken = (token) => {
 const bearer = (req) => String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
 const PLAYER_FIELDS = 'id, username, coins, unlocked_items, profiles';
 function presentPlayer(row) {
+  const isBetaTester = usernameLower(row.username) === 'jorgekayaki';
+  const unlocked = Array.isArray(row.unlocked_items) ? row.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS];
   return {
     id: row.id,
     username: row.username,
-    coins: Math.max(0, Math.floor(Number(row.coins) || 0)),
-    unlocked_items: Array.isArray(row.unlocked_items) ? row.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS],
-    profiles: row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
+    isBetaTester,
+    coins: isBetaTester ? (row.coins == null ? 500 : Math.max(0, Math.floor(Number(row.coins) || 0))) : 0,
+    unlocked_items: isBetaTester ? [...new Set([...unlocked, ...DEFAULT_UNLOCKED_ITEMS])] : [],
+    profiles: isBetaTester && row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
       ? row.profiles : structuredClone(PROFILE_DEFAULTS),
   };
+}
+async function playerFromRow(row) {
+  const isBetaTester = usernameLower(row?.username) === 'jorgekayaki';
+  if (isBetaTester && row.coins == null) {
+    const { error } = await supabase.from('players').update({ coins: 500 }).eq('id', row.id);
+    if (error) throw error;
+    row = { ...row, coins: 500 };
+  }
+  return presentPlayer(row);
 }
 async function authenticatedPlayer(req) {
   const payload = parseToken(bearer(req));
   if (!payload?.sub) return null;
   const { data, error } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', payload.sub).maybeSingle();
   if (error || !data || usernameLower(data.username) !== usernameLower(payload.username)) return null;
-  return presentPlayer(data);
+  return playerFromRow(data);
 }
 const cleanCharacter = (value) => { const name = String(value ?? '').trim().toUpperCase(); return name === 'O DIRETOR' ? 'ALEJANDRO' : name.slice(0, 32); };
 const isBetterScore = (score, wave, current) => score > Number(current?.score || 0) || (score === Number(current?.score || 0) && wave > Number(current?.wave || 0));
@@ -144,7 +156,7 @@ const server = createServer(async (req, res) => {
       const player = { username, username_lower: usernameLower(username), password_hash: hashPassword(password) };
       const { data, error } = await supabase.from('players').insert(player).select(PLAYER_FIELDS).single();
       if (error) return errorResponse(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? 'username_em_uso' : 'register_failed', error.code === '23505' ? 'Esse nick já está em uso.' : 'Não foi possível criar a conta.');
-      const safePlayer = presentPlayer(data);
+      const safePlayer = await playerFromRow(data);
       return json(res, 201, { ok: true, token: createToken(safePlayer), player: safePlayer });
     }
     if (kind === 'auth-login') {
@@ -152,7 +164,7 @@ const server = createServer(async (req, res) => {
       if (!validUsername(username) || typeof password !== 'string') return errorResponse(res, 401, 'credenciais_invalidas', 'Usuário ou senha inválidos.');
       const { data, error } = await supabase.from('players').select(`${PLAYER_FIELDS}, password_hash`).eq('username_lower', usernameLower(username)).maybeSingle();
       if (error || !data || !verifyPassword(password, data.password_hash)) return errorResponse(res, 401, 'credenciais_invalidas', 'Usuário ou senha inválidos.');
-      const player = presentPlayer(data);
+      const player = await playerFromRow(data);
       return json(res, 200, { ok: true, token: createToken(player), player });
     }
     if (kind === 'auth-me') {
@@ -164,11 +176,12 @@ const server = createServer(async (req, res) => {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para iniciar uma run sincronizada.');
       const token = createRunToken(player);
-      return json(res, 200, { ok: true, runToken: token, startedAt: Date.now() });
+      return json(res, 200, { ok: true, coinRunEnabled: player.isBetaTester, runToken: token, startedAt: Date.now() });
     }
     if (kind === 'economy-claim') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para reivindicar moedas.');
+      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'A economia está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const run = parseToken(payload.runToken);
       if (!run || run.sub !== player.id || !run.runId || !Number.isFinite(run.startedAt)) {
@@ -195,11 +208,12 @@ const server = createServer(async (req, res) => {
       }
       const { data: refreshed, error: refreshError } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', player.id).single();
       if (refreshError) throw refreshError;
-      return json(res, 200, { ok: true, applied: Math.max(0, Number(claim?.applied) || 0), idempotent: Boolean(claim?.idempotent), player: presentPlayer(refreshed) });
+      return json(res, 200, { ok: true, applied: Math.max(0, Number(claim?.applied) || 0), idempotent: Boolean(claim?.idempotent), player: await playerFromRow(refreshed) });
     }
     if (kind === 'store-buy') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para comprar itens.');
+      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'A Grocery Store está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const itemId = String(payload.itemId || '');
       const item = STORE_ITEM_BY_ID[itemId];
@@ -210,7 +224,7 @@ const server = createServer(async (req, res) => {
       if (error) throw error;
       const { data: refreshed, error: refreshError } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', player.id).single();
       if (refreshError) throw refreshError;
-      const safePlayer = presentPlayer(refreshed);
+      const safePlayer = await playerFromRow(refreshed);
       if (purchase?.status === 'insufficient_coins') {
         return json(res, 409, { ok: false, error: 'saldo_insuficiente', message: 'Saldo insuficiente para comprar esse item.', player: safePlayer });
       }
@@ -219,34 +233,29 @@ const server = createServer(async (req, res) => {
     if (kind === 'player-profile') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para salvar o visual.');
+      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'O Profile 1 está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const config = payload.config && typeof payload.config === 'object' ? payload.config : {};
-      if (payload.slot !== 'profile1' || !['male', 'female'].includes(config.gender)) {
-        return errorResponse(res, 422, 'profile_invalido', 'O slot ou gênero do perfil não é válido.');
+      if (payload.slot !== 'profile1' || !BODY_TYPES.includes(String(config.bodyType || ''))) {
+        return errorResponse(res, 422, 'profile_invalido', 'O slot ou biotipo do perfil não é válido.');
       }
       const selected = {
-        gender: config.gender,
-        baseId: String(config.baseId || ''), outfitId: String(config.outfitId || ''),
-        hairId: String(config.hairId || ''), weaponId: String(config.weaponId || ''),
+        bodyType: String(config.bodyType), outfitId: String(config.outfitId || ''),
+        hairId: String(config.hairId || ''), weaponId: 'weapon_default',
       };
-      const categories = { baseId: 'bases', outfitId: 'outfits', hairId: 'hair', weaponId: 'weapons' };
+      const categories = { outfitId: 'outfits', hairId: 'hair' };
       const owned = new Set(player.unlocked_items);
       for (const [field, category] of Object.entries(categories)) {
         const item = STORE_ITEM_BY_ID[selected[field]];
         if (!item || item.category !== category || !owned.has(selected[field])) {
           return errorResponse(res, 422, 'item_nao_desbloqueado', 'Todos os itens escolhidos precisam estar desbloqueados na conta.');
         }
-        if (field === 'baseId' && item.gender !== selected.gender) {
-          return errorResponse(res, 422, 'base_incompativel', 'A base escolhida não corresponde ao gênero do perfil.');
-        }
-        if (field === 'hairId' && item.gender !== 'any' && item.gender !== selected.gender) {
-          return errorResponse(res, 422, 'cabelo_incompativel', 'O cabelo/acessório escolhido não corresponde ao gênero do perfil.');
-        }
+        if (!item.assets?.[selected.bodyType]) return errorResponse(res, 422, 'sprite_incompativel', 'O sprite escolhido não existe para este biotipo.');
       }
       const profiles = { ...(player.profiles || PROFILE_DEFAULTS), profile1: selected };
       const { data: updated, error } = await supabase.from('players').update({ profiles }).eq('id', player.id).select(PLAYER_FIELDS).single();
       if (error) throw error;
-      return json(res, 200, { ok: true, player: presentPlayer(updated) });
+      return json(res, 200, { ok: true, player: await playerFromRow(updated) });
     }
     if (kind === 'ranking-get') return json(res, 200, { ok: true, patch: PATCH_VERSION, ranking: await rankingRows() });
     if (kind === 'score-post') {

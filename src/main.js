@@ -106,9 +106,10 @@ async function startRun(requestedSelection = null) {
   }
   try {
     const runAuth = await NetworkProfile.startRun();
-    world.coinRunEnabled = runAuth.ok;
+    world.coinRunEnabled = NetworkProfile.isBetaTester && runAuth.ok;
+    document.getElementById('coin-counter')?.classList.toggle('hidden', !world.coinRunEnabled);
     const accountBadge = document.getElementById('account-badge');
-    if (accountBadge) accountBadge.textContent = `👤 ${NetworkProfile.username}`;
+    if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}${NetworkProfile.isBetaTester ? ' <b class="beta-badge">BETA</b>' : ''}`;
     for (const e of world.enemies) world.enemyPool.push(e);
     world.enemies.length = 0;
     input.setControlMode(save.data.settings.controlMode);
@@ -447,9 +448,10 @@ function killEnemy(e, hitInfo = {}) {
     world.particles.ring(e.x, e.y, e.def.color, 440, 0.85, 9);
     world.particles.burst(e.x, e.y, e.def.color, 46, 560, 0.7, 3.4);
   }
-  const coinValue = e.def.boss
-    ? 25 + Math.floor(Math.random() * 26)
-    : e.def.elite ? 5 + Math.floor(Math.random() * 8) : Math.random() < 0.15 ? 1 : 0;
+  const coinValue = !world.coinRunEnabled ? 0
+    : e.def.boss && Math.random() < (1 / 3) ? 25 + Math.floor(Math.random() * 26)
+      : e.def.elite && Math.random() < (1 / 3) ? 5 + Math.floor(Math.random() * 8)
+        : Math.random() < 0.05 ? 1 : 0;
   if (coinValue > 0) {
     const coin = world.pickups.acquire();
     if (coin) coin.init('coin', e.x, e.y, coinValue);
