@@ -1,4 +1,5 @@
 import { NetworkProfile } from '../services/NetworkProfile.js';
+import { ProfileStoreScreens } from './ProfileStoreScreens.js';
 import { WEAPONS } from '../data/weapons.js';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -54,6 +55,7 @@ export class MenuScreens {
     this.menu = this._make();
     this.pause = this._make();
     this.over = this._make();
+    this.profileStore = new ProfileStoreScreens(root, this.network);
     if (this.music) {
       this.music.onChange = () => this._syncMusic();
       void this.music.load();
@@ -68,7 +70,7 @@ export class MenuScreens {
     return el;
   }
 
-  hideAll() { [this.auth, this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); }
+  hideAll() { [this.auth, this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); this.profileStore?.close(); }
 
   _audioHtml() {
     const settings = this.save.data.settings;
@@ -250,6 +252,7 @@ export class MenuScreens {
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
     </main>`;
+    this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
     this.menu.querySelectorAll('[data-core]').forEach((button) => {
       button.onclick = () => { this.selectedId = button.dataset.core; this.showMenu(onPlay); };
     });
@@ -280,9 +283,10 @@ export class MenuScreens {
 
   showGameOver(result, onRetry, onMenu) {
     const ending = result.reason === 'abandon' ? 'Run encerrada' : 'Núcleo destruído';
-    const networkMessage = result.submitted ? 'Pontuação enviada para o ranking.' : 'A pontuação será mantida apenas se superar seu recorde anterior.';
+    const scoreMessage = result.submitted ? 'Pontuação enviada para o ranking.' : 'A pontuação será mantida apenas se superar seu recorde anterior.';
+    const coinMessage = result.coinsClaimError ? `Moedas não confirmadas: ${result.coinsClaimError}` : `Moedas creditadas: ${Number(result.coinsCredited || 0).toLocaleString('pt-BR')}`;
     const resultCharacter = characterName(result.character || '');
-    this.over.innerHTML = `<div class="panel game-over-panel"><h2 style="color:#ff3b4e">${ending}</h2>${result.record ? '<div class="record">Novo recorde de sobrevivência</div>' : ''}${result.gameOverLine ? `<p class="game-over-line">“${esc(result.gameOverLine)}”</p>` : ''}<div class="stats"><span>Personagem</span><b class="character-name">${esc(resultCharacter)}</b><span>Cenário</span><b>${esc(result.scenario || '—')}</b><span>Tempo</span><b>${fmt(result.time)}</b><span>Wave atingida</span><b>Wave ${result.wave}</b><span>Nível</span><b>${result.level}</b><span>Abates</span><b>${result.kills}</b><span>Pontuação</span><b>${Number(result.score || 0).toLocaleString('pt-BR')}</b><span>Melhor tempo</span><b>${fmt(result.best)}</b></div><p class="network-status">${networkMessage}</p>${this._rankingHtml()}<button class="btn primary" id="btn-retry">Reiniciar <kbd>R</kbd></button><button class="btn" id="btn-menu">Menu</button></div>`;
+    this.over.innerHTML = `<div class="panel game-over-panel"><h2 style="color:#ff3b4e">${ending}</h2>${result.record ? '<div class="record">Novo recorde de sobrevivência</div>' : ''}${result.gameOverLine ? `<p class="game-over-line">“${esc(result.gameOverLine)}”</p>` : ''}<div class="stats"><span>Personagem</span><b class="character-name">${esc(resultCharacter)}</b><span>Cenário</span><b>${esc(result.scenario || '—')}</b><span>Tempo</span><b>${fmt(result.time)}</b><span>Wave atingida</span><b>Wave ${result.wave}</b><span>Nível</span><b>${result.level}</b><span>Abates</span><b>${result.kills}</b><span>Moedas coletadas</span><b>${Number(result.coins || 0).toLocaleString('pt-BR')}</b><span>Pontuação</span><b>${Number(result.score || 0).toLocaleString('pt-BR')}</b><span>Melhor tempo</span><b>${fmt(result.best)}</b></div><p class="network-status">${esc(scoreMessage)} · ${esc(coinMessage)}</p>${this._rankingHtml()}<button class="btn primary" id="btn-retry">Reiniciar <kbd>R</kbd></button><button class="btn" id="btn-menu">Menu</button></div>`;
     this.over.querySelector('#btn-retry').onclick = onRetry;
     this.over.querySelector('#btn-menu').onclick = onMenu;
     this.over.classList.remove('hidden');

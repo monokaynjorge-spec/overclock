@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS, STORE_ITEM_BY_ID } from './src/data/customItems.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3001;
@@ -58,6 +59,12 @@ const createToken = (player) => {
   const payload = Buffer.from(JSON.stringify({ sub: player.id, username: player.username, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 })).toString('base64url');
   return `${payload}.${sign(payload)}`;
 };
+const createRunToken = (player) => {
+  const startedAt = Date.now();
+  const value = { sub: player.id, runId: randomBytes(18).toString('base64url'), startedAt, exp: startedAt + 1000 * 60 * 60 * 6 };
+  const payload = Buffer.from(JSON.stringify(value)).toString('base64url');
+  return `${payload}.${sign(payload)}`;
+};
 const parseToken = (token) => {
   try {
     const [payload, signature] = String(token || '').split('.');
@@ -70,12 +77,23 @@ const parseToken = (token) => {
   } catch { return null; }
 };
 const bearer = (req) => String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1] || '';
+const PLAYER_FIELDS = 'id, username, coins, unlocked_items, profiles';
+function presentPlayer(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    coins: Math.max(0, Math.floor(Number(row.coins) || 0)),
+    unlocked_items: Array.isArray(row.unlocked_items) ? row.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS],
+    profiles: row.profiles && typeof row.profiles === 'object' && !Array.isArray(row.profiles)
+      ? row.profiles : structuredClone(PROFILE_DEFAULTS),
+  };
+}
 async function authenticatedPlayer(req) {
   const payload = parseToken(bearer(req));
   if (!payload?.sub) return null;
-  const { data, error } = await supabase.from('players').select('id, username').eq('id', payload.sub).maybeSingle();
+  const { data, error } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', payload.sub).maybeSingle();
   if (error || !data || usernameLower(data.username) !== usernameLower(payload.username)) return null;
-  return data;
+  return presentPlayer(data);
 }
 const cleanCharacter = (value) => { const name = String(value ?? '').trim().toUpperCase(); return name === 'O DIRETOR' ? 'ALEJANDRO' : name.slice(0, 32); };
 const isBetterScore = (score, wave, current) => score > Number(current?.score || 0) || (score === Number(current?.score || 0) && wave > Number(current?.wave || 0));
@@ -84,6 +102,10 @@ function route(pathname, method) {
   if (pathname === '/api/auth/register' && method === 'POST') return 'auth-register';
   if (pathname === '/api/auth/login' && method === 'POST') return 'auth-login';
   if (pathname === '/api/auth/me' && method === 'GET') return 'auth-me';
+  if (pathname === '/api/economy/start-run' && method === 'POST') return 'economy-start';
+  if (pathname === '/api/economy/claim-coins' && method === 'POST') return 'economy-claim';
+  if (pathname === '/api/store/buy' && method === 'POST') return 'store-buy';
+  if (pathname === '/api/player/profile' && method === 'POST') return 'player-profile';
   if (pathname === '/api/ranking' && method === 'GET') return 'ranking-get';
   if (pathname === '/api/score' && method === 'POST') return 'score-post';
   return null;
@@ -120,22 +142,111 @@ const server = createServer(async (req, res) => {
       if (!validUsername(username)) return errorResponse(res, 422, 'username_invalido', 'O username precisa ter de 3 a 16 caracteres: letras, números ou _.');
       if (!validPassword(password)) return errorResponse(res, 422, 'senha_curta', 'A senha precisa ter pelo menos 8 caracteres.');
       const player = { username, username_lower: usernameLower(username), password_hash: hashPassword(password) };
-      const { data, error } = await supabase.from('players').insert(player).select('id, username').single();
+      const { data, error } = await supabase.from('players').insert(player).select(PLAYER_FIELDS).single();
       if (error) return errorResponse(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? 'username_em_uso' : 'register_failed', error.code === '23505' ? 'Esse nick já está em uso.' : 'Não foi possível criar a conta.');
-      return json(res, 201, { ok: true, token: createToken(data), player: data });
+      const safePlayer = presentPlayer(data);
+      return json(res, 201, { ok: true, token: createToken(safePlayer), player: safePlayer });
     }
     if (kind === 'auth-login') {
       const payload = await body(req); const username = String(payload.username || '').trim(); const password = payload.password;
       if (!validUsername(username) || typeof password !== 'string') return errorResponse(res, 401, 'credenciais_invalidas', 'Usuário ou senha inválidos.');
-      const { data, error } = await supabase.from('players').select('id, username, password_hash').eq('username_lower', usernameLower(username)).maybeSingle();
+      const { data, error } = await supabase.from('players').select(`${PLAYER_FIELDS}, password_hash`).eq('username_lower', usernameLower(username)).maybeSingle();
       if (error || !data || !verifyPassword(password, data.password_hash)) return errorResponse(res, 401, 'credenciais_invalidas', 'Usuário ou senha inválidos.');
-      const player = { id: data.id, username: data.username };
+      const player = presentPlayer(data);
       return json(res, 200, { ok: true, token: createToken(player), player });
     }
     if (kind === 'auth-me') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Sessão inválida ou expirada.');
       return json(res, 200, { ok: true, player });
+    }
+    if (kind === 'economy-start') {
+      const player = await authenticatedPlayer(req);
+      if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para iniciar uma run sincronizada.');
+      const token = createRunToken(player);
+      return json(res, 200, { ok: true, runToken: token, startedAt: Date.now() });
+    }
+    if (kind === 'economy-claim') {
+      const player = await authenticatedPlayer(req);
+      if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para reivindicar moedas.');
+      const payload = await body(req);
+      const run = parseToken(payload.runToken);
+      if (!run || run.sub !== player.id || !run.runId || !Number.isFinite(run.startedAt)) {
+        return errorResponse(res, 401, 'run_token_invalido', 'A autorização desta run é inválida ou expirou.');
+      }
+      const elapsedSeconds = Math.floor(Number(payload.elapsedSeconds));
+      const kills = Math.floor(Number(payload.kills));
+      const coins = Math.floor(Number(payload.coins));
+      const realElapsed = Math.max(0, Math.floor((Date.now() - run.startedAt) / 1000));
+      if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > realElapsed + 5
+          || !Number.isSafeInteger(kills) || kills < 0 || kills > Math.floor(realElapsed * 10 + 20)
+          || !Number.isSafeInteger(coins) || coins < 0 || coins > 250) {
+        return errorResponse(res, 422, 'claim_invalido', 'Os dados de moedas desta run não passaram pela validação.');
+      }
+      const { data: claim, error } = await supabase.rpc('claim_run_coins', {
+        p_player_id: player.id, p_run_id: run.runId, p_claimed_coins: coins,
+        p_elapsed_seconds: elapsedSeconds, p_kills: kills,
+      });
+      if (error) {
+        if (String(error.message || '').includes('claim_exceeds_run_limit')) {
+          return errorResponse(res, 422, 'claim_excede_limite', 'A quantidade reivindicada excede o limite desta run.');
+        }
+        throw error;
+      }
+      const { data: refreshed, error: refreshError } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', player.id).single();
+      if (refreshError) throw refreshError;
+      return json(res, 200, { ok: true, applied: Math.max(0, Number(claim?.applied) || 0), idempotent: Boolean(claim?.idempotent), player: presentPlayer(refreshed) });
+    }
+    if (kind === 'store-buy') {
+      const player = await authenticatedPlayer(req);
+      if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para comprar itens.');
+      const payload = await body(req);
+      const itemId = String(payload.itemId || '');
+      const item = STORE_ITEM_BY_ID[itemId];
+      if (!item) return errorResponse(res, 422, 'item_invalido', 'Esse item não existe no catálogo.');
+      const { data: purchase, error } = await supabase.rpc('buy_store_item', {
+        p_player_id: player.id, p_item_id: item.id, p_price: item.price,
+      });
+      if (error) throw error;
+      const { data: refreshed, error: refreshError } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', player.id).single();
+      if (refreshError) throw refreshError;
+      const safePlayer = presentPlayer(refreshed);
+      if (purchase?.status === 'insufficient_coins') {
+        return json(res, 409, { ok: false, error: 'saldo_insuficiente', message: 'Saldo insuficiente para comprar esse item.', player: safePlayer });
+      }
+      return json(res, 200, { ok: true, status: purchase?.status || 'purchased', player: safePlayer });
+    }
+    if (kind === 'player-profile') {
+      const player = await authenticatedPlayer(req);
+      if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para salvar o visual.');
+      const payload = await body(req);
+      const config = payload.config && typeof payload.config === 'object' ? payload.config : {};
+      if (payload.slot !== 'profile1' || !['male', 'female'].includes(config.gender)) {
+        return errorResponse(res, 422, 'profile_invalido', 'O slot ou gênero do perfil não é válido.');
+      }
+      const selected = {
+        gender: config.gender,
+        baseId: String(config.baseId || ''), outfitId: String(config.outfitId || ''),
+        hairId: String(config.hairId || ''), weaponId: String(config.weaponId || ''),
+      };
+      const categories = { baseId: 'bases', outfitId: 'outfits', hairId: 'hair', weaponId: 'weapons' };
+      const owned = new Set(player.unlocked_items);
+      for (const [field, category] of Object.entries(categories)) {
+        const item = STORE_ITEM_BY_ID[selected[field]];
+        if (!item || item.category !== category || !owned.has(selected[field])) {
+          return errorResponse(res, 422, 'item_nao_desbloqueado', 'Todos os itens escolhidos precisam estar desbloqueados na conta.');
+        }
+        if (field === 'baseId' && item.gender !== selected.gender) {
+          return errorResponse(res, 422, 'base_incompativel', 'A base escolhida não corresponde ao gênero do perfil.');
+        }
+        if (field === 'hairId' && item.gender !== 'any' && item.gender !== selected.gender) {
+          return errorResponse(res, 422, 'cabelo_incompativel', 'O cabelo/acessório escolhido não corresponde ao gênero do perfil.');
+        }
+      }
+      const profiles = { ...(player.profiles || PROFILE_DEFAULTS), profile1: selected };
+      const { data: updated, error } = await supabase.from('players').update({ profiles }).eq('id', player.id).select(PLAYER_FIELDS).single();
+      if (error) throw error;
+      return json(res, 200, { ok: true, player: presentPlayer(updated) });
     }
     if (kind === 'ranking-get') return json(res, 200, { ok: true, patch: PATCH_VERSION, ranking: await rankingRows() });
     if (kind === 'score-post') {

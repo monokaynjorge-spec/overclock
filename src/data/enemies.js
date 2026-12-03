@@ -2,7 +2,7 @@ export const ENEMIES = {
   triangle: { id: 'triangle', name: 'Triângulo', shape: 'triangle', color: '#ff2bd6', fill: '#ff2bd633', hp: 14, speed: 125, radius: 11, damage: 8, xp: 1, knock: 1.0 },
   square: { id: 'square', name: 'Quadrado', shape: 'square', color: '#ff9a1f', fill: '#ff9a1f33', hp: 70, speed: 58, radius: 18, damage: 16, xp: 5, knock: 0.35 },
   sprinter: { id: 'sprinter', name: 'Corredor', shape: 'diamond', color: '#17bfe8', fill: '#17bfe833', hp: 34, speed: 155, radius: 13, damage: 11, xp: 3, knock: 0.78 },
-  brute: { id: 'brute', name: 'Brutamontes', shape: 'hexagon', color: '#8c58d8', fill: '#8c58d833', hp: 180, speed: 46, radius: 23, damage: 25, xp: 9, knock: 0.24 },
+  brute: { id: 'brute', name: 'Brutamontes', shape: 'hexagon', color: '#8c58d8', fill: '#8c58d833', hp: 180, speed: 46, radius: 23, damage: 25, xp: 9, knock: 0.24, elite: true },
 };
 
 /** Cada marco de dez waves é um boss; a progressão segue indefinidamente após a vitória. */

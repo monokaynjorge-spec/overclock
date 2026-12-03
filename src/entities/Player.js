@@ -44,10 +44,10 @@ function drawKiAura(ctx, time, r) {
 export const xpNeeded = (level) => Math.floor(10 + level * 4 + level * level * 0.36);
 
 export class Player {
-  constructor(core) {
+  constructor(core, { composedSprite = null } = {}) {
     this.core = core;
-    this.sprite = null;
-    if (core.sprite && typeof Image !== 'undefined') { this.sprite = new Image(); this.sprite.src = core.sprite; }
+    this.sprite = composedSprite;
+    if (!this.sprite && core.sprite && typeof Image !== 'undefined') { this.sprite = new Image(); this.sprite.src = core.sprite; }
     this.superSprite = null;
     if (core.special?.superSprite && typeof Image !== 'undefined') { this.superSprite = new Image(); this.superSprite.src = core.special.superSprite; }
     this.busSprite = null; this.busDriverSprite = null;
@@ -548,13 +548,16 @@ export class Player {
       ctx.globalAlpha = 0.7; ctx.strokeStyle = '#ffd2df'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 1.45 + Math.sin(time * 12) * 3, 0, TAU); ctx.stroke(); ctx.globalAlpha = base;
     }
     if (superActive) drawKiAura(ctx, time, r);
-    const displaySprite = superActive && this.superSprite?.complete && this.superSprite.naturalWidth
+    const superReady = this.superSprite?.complete && this.superSprite.naturalWidth;
+    const displaySprite = superActive && superReady
       ? this.superSprite
       : this.sprite;
-    if (displaySprite?.complete && displaySprite.naturalWidth) {
+    const spriteWidth = displaySprite?.naturalWidth || displaySprite?.width || 0;
+    const spriteHeight = displaySprite?.naturalHeight || displaySprite?.height || 0;
+    if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && (displaySprite.complete !== false)) {
       const size = r * PLAYER_RENDER_SCALE;
       ctx.globalAlpha = base; ctx.imageSmoothingEnabled = false;
-      const ratio = displaySprite.naturalWidth / displaySprite.naturalHeight;
+      const ratio = spriteWidth / spriteHeight;
       const dw = ratio >= 1 ? size : size * ratio, dh = ratio >= 1 ? size / ratio : size;
       ctx.save();
       // A direção e a animação afetam somente o desenho do sprite; textos/HUD

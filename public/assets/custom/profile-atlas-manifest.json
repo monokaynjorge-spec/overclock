@@ -1,0 +1,148 @@
+{
+  "canvas": {
+    "width": 64,
+    "height": 96,
+    "feetY": 94
+  },
+  "atlases": {
+    "bases": {
+      "path": "tools/profile-atlases/profile-bases-atlas.png",
+      "grid": [
+        4,
+        2
+      ],
+      "cells": [
+        "base-m-young",
+        "base-m-adult",
+        "base-m-muscular",
+        "base-m-old",
+        "base-f-young",
+        "base-f-adult",
+        "base-f-muscular",
+        "base-f-old"
+      ]
+    },
+    "outfits": {
+      "path": "tools/profile-atlases/profile-outfits-atlas.png",
+      "grid": [
+        4,
+        4
+      ],
+      "cells": [
+        "outfit-default-m",
+        "outfit-yellow-hoodie-m",
+        "outfit-tech-purple-m",
+        "outfit-cyan-cyber-m",
+        "outfit-red-armor-m",
+        "outfit-white-cropped-m",
+        "outfit-goku-gi-m",
+        "outfit-shinigami-m",
+        "outfit-default-f",
+        "outfit-yellow-hoodie-f",
+        "outfit-tech-purple-f",
+        "outfit-cyan-cyber-f",
+        "outfit-magenta-tech-f",
+        "outfit-navy-tactical-f",
+        "outfit-silver-armor-f",
+        "outfit-dark-cyber-f"
+      ]
+    },
+    "heads": {
+      "path": "tools/profile-atlases/profile-heads-atlas.png",
+      "grid": [
+        4,
+        4
+      ],
+      "cells": [
+        "hair-short-m",
+        "hair-goku-spikes",
+        "hair-ichigo-spikes",
+        "hair-brown-m",
+        "head-yellow-hood",
+        "head-cyan-visor",
+        "head-tactical-mask",
+        "head-future-glasses",
+        "head-tech-ears",
+        "hair-magenta-green",
+        "hair-silver-m",
+        "head-cyan-headset",
+        "hair-short-f",
+        "hair-violet-long-f",
+        "hair-teal-undercut-f",
+        "hair-silver-f"
+      ]
+    }
+  },
+  "anchorsByBodyType": {
+    "young": {
+      "outfit": {
+        "x": 32,
+        "y": 18,
+        "w": 41,
+        "h": 77
+      },
+      "head": {
+        "x": 32,
+        "y": 12,
+        "w": 34,
+        "h": 27
+      }
+    },
+    "adult": {
+      "outfit": {
+        "x": 32,
+        "y": 17,
+        "w": 45,
+        "h": 79
+      },
+      "head": {
+        "x": 32,
+        "y": 12,
+        "w": 36,
+        "h": 28
+      }
+    },
+    "muscular": {
+      "outfit": {
+        "x": 32,
+        "y": 17,
+        "w": 52,
+        "h": 79
+      },
+      "head": {
+        "x": 32,
+        "y": 11,
+        "w": 38,
+        "h": 29
+      }
+    },
+    "old": {
+      "outfit": {
+        "x": 32,
+        "y": 18,
+        "w": 48,
+        "h": 77
+      },
+      "head": {
+        "x": 32,
+        "y": 11,
+        "w": 36,
+        "h": 29
+      }
+    }
+  },
+  "referenceSheet": "tools/profile-atlases/references/Exemple-General.webp",
+  "referenceIconGrid": {
+    "columns": 10,
+    "rows": [
+      "headwear",
+      "tops",
+      "pants",
+      "shoes"
+    ]
+  },
+  "referenceCostumes": [
+    "Goku-Gi-reference.png",
+    "Shinigami-reference.jpg"
+  ]
+}

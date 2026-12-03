@@ -1,3 +1,5 @@
+import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS } from '../data/customItems.js';
+
 const TOKEN_KEY = 'rebundacia_auth_token_v1';
 const configuredServer = String(import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
 const localHost = typeof window !== 'undefined' && /^(?:localhost|127\.0\.0\.1|::1|172\.22\.50\.\d+)$/.test(window.location.hostname);
@@ -10,19 +12,38 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const formatTime = (seconds) => `${String(Math.floor(Math.max(0, Number(seconds) || 0) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, Number(seconds) || 0) % 60)).padStart(2, '0')}`;
 const characterName = (value) => String(value ?? '').toUpperCase() === 'O DIRETOR' ? 'ALEJANDRO' : String(value ?? '').toUpperCase();
 
+function normalizePlayer(player = {}) {
+  return {
+    ...player,
+    coins: Math.max(0, Math.floor(Number(player.coins) || 0)),
+    unlocked_items: Array.isArray(player.unlocked_items) ? player.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS],
+    profiles: player.profiles && typeof player.profiles === 'object' ? player.profiles : { ...PROFILE_DEFAULTS },
+  };
+}
+
+async function parseResponse(response) {
+  let value = {};
+  try { value = await response.json(); } catch {}
+  return { response, value };
+}
+
 export const NetworkProfile = {
-  token: '', player: null, online: false, ranking: [],
+  token: '', player: null, online: false, ranking: [], runToken: '',
   get username() { return this.player?.username || ''; },
   get authenticated() { return Boolean(this.token && this.player); },
+  get coins() { return this.player?.coins || 0; },
+  get unlockedItems() { return this.player?.unlocked_items || [...DEFAULT_UNLOCKED_ITEMS]; },
+  get profile1() { return this.player?.profiles?.profile1 || { ...PROFILE_DEFAULTS.profile1 }; },
   authHeaders() { return this.token ? { Authorization: `Bearer ${this.token}` } : {}; },
+  _setPlayer(player) { this.player = normalizePlayer(player); this.online = true; return this.player; },
   async restoreSession() {
     this.token = readToken();
     if (!this.token) return false;
     try {
       const response = await fetch(apiUrl('/api/auth/me'), { headers: this.authHeaders(), cache: 'no-store' });
-      const value = await response.json();
+      const { value } = await parseResponse(response);
       if (!response.ok || !value.player) throw new Error('session_invalid');
-      this.player = value.player; this.online = true; await this.loadRanking(); return true;
+      this._setPlayer(value.player); await this.loadRanking(); return true;
     } catch { this.logout(); return false; }
   },
   async authenticate(mode, username, password) {
@@ -31,14 +52,62 @@ export const NetworkProfile = {
     if (String(password || '').length < 8) return { ok: false, message: 'A senha precisa ter pelo menos 8 caracteres.' };
     try {
       const response = await fetch(apiUrl(`/api/auth/${mode}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUsername, password }) });
-      const value = await response.json();
+      const { value } = await parseResponse(response);
       if (!response.ok) return { ok: false, message: value.message || 'Não foi possível autenticar.' };
-      this.token = value.token; this.player = value.player; this.online = true; writeToken(this.token); await this.loadRanking(); return value;
+      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.loadRanking(); return { ...value, player: this.player };
     } catch { return { ok: false, message: 'Servidor indisponível. Tente novamente em instantes.' }; }
   },
-  logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; writeToken(''); },
+  logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.runToken = ''; writeToken(''); },
   async loadRanking() {
-    try { const response = await fetch(apiUrl('/api/ranking'), { cache: 'no-store' }); const value = await response.json(); this.ranking = value.ranking || []; return this.ranking; } catch { this.ranking = []; return this.ranking; }
+    try { const response = await fetch(apiUrl('/api/ranking'), { cache: 'no-store' }); const { value } = await parseResponse(response); this.ranking = value.ranking || []; return this.ranking; }
+    catch { this.ranking = []; return this.ranking; }
+  },
+  async startRun() {
+    if (!this.authenticated && !(await this.restoreSession())) return { ok: false, skipped: true };
+    this.runToken = '';
+    try {
+      const response = await fetch(apiUrl('/api/economy/start-run'), { method: 'POST', headers: { ...this.authHeaders() } });
+      const { value } = await parseResponse(response);
+      if (!response.ok || !value.runToken) return { ok: false, message: value.message || 'Moedas da run não sincronizadas.' };
+      this.runToken = value.runToken;
+      return { ok: true, startedAt: value.startedAt };
+    } catch { return { ok: false, skipped: true }; }
+  },
+  async claimRunCoins({ coins, elapsedSeconds, kills }) {
+    if (!this.authenticated || !this.runToken) return { ok: false, skipped: true, applied: 0 };
+    try {
+      const response = await fetch(apiUrl('/api/economy/claim-coins'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
+        body: JSON.stringify({ runToken: this.runToken, coins, elapsedSeconds, kills }),
+      });
+      const { value } = await parseResponse(response);
+      if (!response.ok) return { ok: false, message: value.message || 'As moedas desta run não foram aceitas.' };
+      if (value.player) this._setPlayer(value.player);
+      this.runToken = '';
+      return { ...value, ok: true };
+    } catch { return { ok: false, skipped: true }; }
+  },
+  async buyItem(itemId) {
+    if (!this.authenticated) return { ok: false, message: 'Entre na conta para comprar itens.' };
+    try {
+      const response = await fetch(apiUrl('/api/store/buy'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ itemId }),
+      });
+      const { value } = await parseResponse(response);
+      if (value.player) this._setPlayer(value.player);
+      return { ...value, ok: response.ok && value.ok };
+    } catch { return { ok: false, message: 'Loja indisponível no momento.' }; }
+  },
+  async saveProfile(config, slot = 'profile1') {
+    if (!this.authenticated) return { ok: false, message: 'Entre na conta para salvar o perfil.' };
+    try {
+      const response = await fetch(apiUrl('/api/player/profile'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ slot, config }),
+      });
+      const { value } = await parseResponse(response);
+      if (value.player) this._setPlayer(value.player);
+      return { ...value, ok: response.ok && value.ok };
+    } catch { return { ok: false, message: 'Não foi possível salvar o visual.' }; }
   },
   async submitScore(result) {
     if (!this.authenticated) await this.restoreSession();
@@ -46,7 +115,7 @@ export const NetworkProfile = {
     const score = Math.max(0, Math.floor(Number(result.score) || 0));
     try {
       const response = await fetch(apiUrl('/api/score'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ ...result, score }) });
-      const value = await response.json(); if (value.ranking) this.ranking = value.ranking; return { ...value, ok: response.ok && value.ok };
+      const { value } = await parseResponse(response); if (value.ranking) this.ranking = value.ranking; return { ...value, ok: response.ok && value.ok };
     } catch { return { ok: false, skipped: true }; }
   },
   rankingHtml() {

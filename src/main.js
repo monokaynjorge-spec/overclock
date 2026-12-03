@@ -14,6 +14,7 @@ import { Enemy } from './entities/Enemy.js';
 import { ProjectilePool } from './entities/Projectile.js';
 import { PickupPool, restoreHealth } from './entities/Pickup.js';
 import { CORES } from './data/cores.js';
+import { weaponForProfile } from './data/customItems.js';
 import { WEAPONS, MAX_WEAPON_LEVEL, canAddWeapon, getWeaponStats } from './data/weapons.js';
 import { PASSIVES } from './data/passives.js';
 import { ENEMIES, spawnWeights, scaling, waveQuota, maxAliveForWave, spawnIntervalForWave, isBossWave, bossDefinition } from './data/enemies.js';
@@ -21,6 +22,7 @@ import { HUD } from './ui/HUD.js';
 import { LevelUpModal } from './ui/LevelUpModal.js';
 import { MenuScreens } from './ui/MenuScreens.js';
 import { NetworkProfile } from './services/NetworkProfile.js';
+import { composeProfileSprite, normalizeProfileConfig } from './services/ProfileComposer.js';
 
 const STATE = { MENU: 'MENU', PLAYING: 'PLAYING', PAUSED: 'PAUSED', LEVEL_UP: 'LEVEL_UP', GAME_OVER: 'GAME_OVER' };
 const ARENA = { w: 3200, h: 3200 };
@@ -43,7 +45,7 @@ const music = new MusicPlayer(audio, save);
 
 const world = {
   arena: ARENA, time: 0, tick: 0, kills: 0, pending: 0, spawnT: 1, hurtT: 0, pulseT: 0, directorWave: null, dragQueenMode: false, c4Charges: [], c4Explosions: [],
-  wave: 1, waveSpawned: 0, waveQuota: waveQuota(1), waveKills: 0, runComplete: false, runFinalized: false, unlockedPart: 1, bossesSpawned: new Set(), bossesDefeated: new Set(), activeBossLevel: null, healDrops: 0, maxHealDrops: 3,
+  wave: 1, waveSpawned: 0, waveQuota: waveQuota(1), waveKills: 0, runComplete: false, runFinalized: false, runCoins: 0, startingRun: false, lastRunSelection: null, unlockedPart: 1, bossesSpawned: new Set(), bossesDefeated: new Set(), activeBossLevel: null, healDrops: 0, maxHealDrops: 3,
   enemies: [], enemyPool: [], player: null, damageByWeapon: {}, fatalErrors: [], routerPulses: [], thermalPuddles: [], chainArcs: [],
   camera, audio, save,
   spatial: new SpatialGrid(96),
@@ -85,34 +87,56 @@ window.addEventListener('resize', resize);
 resize();
 
 // ---------- ciclo da run ----------
-function startRun(selectedCore = null) {
-  const core = selectedCore || CORES.diabetico || Object.values(CORES)[0];
-  const accountBadge = document.getElementById('account-badge');
-  if (accountBadge) accountBadge.textContent = `👤 ${NetworkProfile.username}`;
-  for (const e of world.enemies) world.enemyPool.push(e);
-  world.enemies.length = 0;
-  input.setControlMode(save.data.settings.controlMode);
-  world.time = 0; world.tick = 0; world.kills = 0; world.pending = 0; world.spawnT = 1;
-  world.wave = 1; world.waveSpawned = 0; world.waveQuota = waveQuota(1); world.waveKills = 0; world.runComplete = false; world.unlockedPart = 1;
-  world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
-  world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
-  world.hurtT = 0; world.pulseT = 0; world.directorWave = null; world.dragQueenMode = false; world.damageByWeapon = {};
-  world.projectiles.clear(); world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset();
-  const p = new Player(core);
-  p.x = ARENA.w / 2; p.y = ARENA.h / 2;
-  world.player = p;
-  camera.snap(p.x, p.y);
-  levelModal.hide();
-  screens.hideAll(); hud.show(true); hud.resetCache();
-  state = STATE.PLAYING;
-  audio.resume(); xpAudio.resume(); void music.startForGameplay(); input.flush();
-  world.loop.timeScale = 1; world.loop.hitstopT = 0; world.loop.slowT = 0;
+async function startRun(requestedSelection = null) {
+  if (world.startingRun) return;
+  world.startingRun = true;
+  const isSelection = requestedSelection?.customProfile === true || typeof requestedSelection?.id === 'string';
+  if (isSelection) world.lastRunSelection = requestedSelection;
+  const selection = isSelection ? requestedSelection : world.lastRunSelection;
+  const useProfile = selection?.customProfile === true;
+  const selectedCore = useProfile ? selection.core : selection;
+  let core = selectedCore || CORES.diabetico || Object.values(CORES)[0];
+  let composedSprite = null;
+  if (useProfile) {
+    const config = normalizeProfileConfig(NetworkProfile.profile1);
+    try { composedSprite = await composeProfileSprite(config); }
+    catch (error) { console.error('Profile 1 sprite composition failed:', error); hud.toast('Profile 1 indisponível; usando o visual padrão.'); }
+    const weaponId = weaponForProfile(config.weaponId);
+    core = { ...core, name: 'Profile 1', startWeapon: weaponId, weaponName: WEAPONS[weaponId]?.name || core.weaponName };
+  }
+  try {
+    const runAuth = await NetworkProfile.startRun();
+    world.coinRunEnabled = runAuth.ok;
+    const accountBadge = document.getElementById('account-badge');
+    if (accountBadge) accountBadge.textContent = `👤 ${NetworkProfile.username}`;
+    for (const e of world.enemies) world.enemyPool.push(e);
+    world.enemies.length = 0;
+    input.setControlMode(save.data.settings.controlMode);
+    world.time = 0; world.tick = 0; world.kills = 0; world.pending = 0; world.spawnT = 1; world.runCoins = 0;
+    world.wave = 1; world.waveSpawned = 0; world.waveQuota = waveQuota(1); world.waveKills = 0; world.runComplete = false; world.unlockedPart = 1;
+    world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
+    world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
+    world.hurtT = 0; world.pulseT = 0; world.directorWave = null; world.dragQueenMode = false; world.damageByWeapon = {};
+    world.projectiles.clear(); world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset();
+    const p = new Player(core, { composedSprite });
+    p.x = ARENA.w / 2; p.y = ARENA.h / 2;
+    world.player = p;
+    camera.snap(p.x, p.y);
+    levelModal.hide();
+    screens.hideAll(); hud.show(true); hud.resetCache();
+    state = STATE.PLAYING;
+    audio.resume(); xpAudio.resume(); void music.startForGameplay(); input.flush();
+    world.loop.timeScale = 1; world.loop.hitstopT = 0; world.loop.slowT = 0;
+  } finally { world.startingRun = false; }
 }
 
 function toMenu() {
   if (world.player && !world.runFinalized && (state === STATE.PAUSED || state === STATE.PLAYING)) {
     const finalized = finalizeRun('abandon');
-    finalized?.submission.then(() => NetworkProfile.loadRanking().then(() => screens._refreshRanking())).catch(() => {});
+    Promise.allSettled([finalized?.submission, finalized?.coinClaim]).then(() => {
+      void NetworkProfile.loadRanking().then(() => screens._refreshRanking());
+      screens.profileStore._refreshSummary();
+    });
   }
   levelModal.hide();
   state = STATE.MENU; world.player = null;
@@ -137,10 +161,13 @@ function finalizeRun(reason) {
   st.bestTime = Math.max(st.bestTime, t); st.bestLevel = Math.max(st.bestLevel, p.level); st.bestWave = Math.max(st.bestWave || 0, world.wave); st.bestKills = Math.max(st.bestKills, world.kills);
   save.save();
   const score = Math.max(0, Math.floor(world.kills * 100 + t * 10 + p.level * 250 + world.wave * 250));
-  const result = { time: t, level: p.level, wave: world.wave, scenario: world.office.scenario?.name || '', kills: world.kills, score, character: String(p.core.name || '').toUpperCase(), best: st.bestTime, record, reason, gameOverLine: p.core.gameOverLines?.[Math.floor(Math.random() * (p.core.gameOverLines?.length || 1))] || '', submitted: false };
+  const result = { time: t, level: p.level, wave: world.wave, scenario: world.office.scenario?.name || '', kills: world.kills, coins: world.runCoins, score, character: String(p.core.name || '').toUpperCase(), best: st.bestTime, record, reason, gameOverLine: p.core.gameOverLines?.[Math.floor(Math.random() * (p.core.gameOverLines?.length || 1))] || '', submitted: false };
   world.lastRunResult = result;
   const submission = NetworkProfile.submitScore(result).then((out) => { if (out.ok) result.submitted = true; return out; }).catch(() => ({ ok: false }));
-  return { result, submission };
+  const coinClaim = NetworkProfile.claimRunCoins({ coins: world.runCoins, elapsedSeconds: Math.floor(t), kills: world.kills })
+    .then((out) => { if (out.ok) result.coinsCredited = out.applied; else if (!out.skipped) result.coinsClaimError = out.message || 'Não foi possível confirmar as moedas.'; return out; })
+    .catch(() => ({ ok: false }));
+  return { result, submission, coinClaim };
 }
 
 function gameOver() {
@@ -158,7 +185,7 @@ function gameOver() {
     screens.showGameOver(result, startRun, toMenu);
     world.gameOverReady = true;
   }, 250);
-  finalized.submission.finally(showFinal);
+  Promise.allSettled([finalized.submission, finalized.coinClaim]).finally(showFinal);
   world.gameOverReady = false;
 }
 
@@ -218,6 +245,11 @@ world.collectPickup = (pk) => {
     hud.toast(recovered > 0 ? `+${recovered} HP` : 'VIDA COMPLETA');
     if (recovered > 0) world.particles.text(p.x, p.y - p.visualExtent, `+${recovered} HP`, '#7dff6a', 18);
     world.particles.burst(pk.x, pk.y, '#7dff6a', 14, 240, 0.35, 2.4);
+  } else if (pk.type === 'coin') {
+    world.runCoins += Math.max(0, Math.floor(Number(pk.value) || 0));
+    xpAudio.playCollect();
+    hud.toast(`+${pk.value} 🪙`, 550);
+    world.particles.burst(pk.x, pk.y, '#ffd43b', 7, 170, 0.24, 2);
   }
 };
 
@@ -414,6 +446,13 @@ function killEnemy(e, hitInfo = {}) {
     hud.toast(`BOSS DERROTADO · PARTE ${Math.floor(level / 10) + 1} DESBLOQUEADA`);
     world.particles.ring(e.x, e.y, e.def.color, 440, 0.85, 9);
     world.particles.burst(e.x, e.y, e.def.color, 46, 560, 0.7, 3.4);
+  }
+  const coinValue = e.def.boss
+    ? 25 + Math.floor(Math.random() * 26)
+    : e.def.elite ? 5 + Math.floor(Math.random() * 8) : Math.random() < 0.15 ? 1 : 0;
+  if (coinValue > 0) {
+    const coin = world.pickups.acquire();
+    if (coin) coin.init('coin', e.x, e.y, coinValue);
   }
   const pk = world.pickups.acquire();
   if (pk) pk.init('xp', e.x, e.y, e.def.xp);
