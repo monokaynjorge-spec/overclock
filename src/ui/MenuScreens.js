@@ -1,12 +1,39 @@
 import { NetworkProfile } from '../services/NetworkProfile.js';
 import { ProfileStoreScreens } from './ProfileStoreScreens.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, MAX_WEAPON_LEVEL } from '../data/weapons.js';
+import { PASSIVES } from '../data/passives.js';
+import { pixelIconImage } from './Icons.js';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (value) => `${Math.round(Number(value || 0) * 100)}%`;
 const shotsPerSecond = (cooldown) => cooldown > 0 ? (1 / cooldown).toFixed(1) : '—';
 const characterName = (value) => String(value ?? '').toUpperCase();
+
+function currentWeaponStats(weapon) {
+  const s = weapon.stats || {};
+  const values = [];
+  if (s.damage !== undefined) values.push(`${s.damage} dano`);
+  if (s.cooldown !== undefined) values.push(`${shotsPerSecond(s.cooldown)} proj/s`);
+  if (s.count > 1) values.push(`${s.count} proj.`);
+  if (s.range !== undefined) values.push(`${s.range}px alcance`);
+  if (s.pierce > 0) values.push(`perfura ${s.pierce}`);
+  if (s.radius !== undefined) values.push(`${s.radius}px área`);
+  if (s.jumps !== undefined) values.push(`${s.jumps} saltos`);
+  return values.join(' · ') || 'Efeito ativo';
+}
+
+function currentPassiveStats(id, player) {
+  const level = player.passives[id] || 0;
+  if (id === 'dano') return `+${Math.round((player.damageMult - 1) * 100)}% dano global`;
+  if (id === 'cadencia') return `+${Math.round(player.fireRateBase * 100)}% cadência`;
+  if (id === 'velocidade') return `+${Math.round((player.speedMult - 1) * 100)}% movimento · Dash ${player.dashCdMax.toFixed(2)}s`;
+  if (id === 'vida') return `${Math.round(player.maxHp)} HP máximo`;
+  if (id === 'ima') return `${Math.round(player.magnet)}px coleta de XP`;
+  if (id === 'critico') return `${player.regenRate.toFixed(2)} HP/s regenerado`;
+  if (id === 'dash') return `Dash recarrega em ${player.dashCdMax.toFixed(2)}s`;
+  return `Nível ${level}`;
+}
 
 function ultimateDescription(core) {
   const special = core.special || {};
@@ -204,6 +231,21 @@ export class MenuScreens {
 
   _rankingHtml() { return `<section class="ranking"><h3>Ranking online</h3><div class="ranking-content">${this.network.rankingHtml()}</div></section>`; }
 
+  _runBuildHtml(player) {
+    if (!player) return '';
+    const weapons = player.weapons.map((weapon) => {
+      const def = WEAPONS[weapon.id];
+      if (!def) return '';
+      return `<article class="pause-upgrade-card" style="--c:${def.color}"><div class="pause-upgrade-art">${pixelIconImage(def.iconImage)}</div><div class="pause-upgrade-copy"><div class="pause-upgrade-kicker">ARMA · NÍVEL ${weapon.level}${weapon.level >= MAX_WEAPON_LEVEL ? ' · MAX' : ''}</div><h3>${esc(def.name)}</h3><p>${esc(def.desc)}</p><strong>${esc(currentWeaponStats(weapon))}</strong></div></article>`;
+    }).join('');
+    const passives = Object.entries(player.passives).filter(([, level]) => level > 0).map(([id, level]) => {
+      const def = PASSIVES[id];
+      if (!def) return '';
+      return `<article class="pause-upgrade-card" style="--c:${def.color}"><div class="pause-upgrade-art">${pixelIconImage(def.iconImage)}</div><div class="pause-upgrade-copy"><div class="pause-upgrade-kicker">PASSIVA · NÍVEL ${level}/${def.max}</div><h3>${esc(def.name)}</h3><p>${esc(def.desc)}</p><strong>${esc(currentPassiveStats(id, player))}</strong></div></article>`;
+    }).join('');
+    return `<section class="pause-build" aria-label="Aprimoramentos atuais da run"><div class="pause-build-heading"><div><span class="profile-kicker">RUN ATUAL</span><h3>Aprimoramentos</h3></div><small>${player.weapons.length + Object.keys(player.passives).length} itens equipados · nível ${player.level}</small></div><div class="pause-build-grid">${weapons}${passives || '<p class="pause-build-empty">Nenhum passivo adquirido ainda.</p>'}</div></section>`;
+  }
+
   _profileHtml(core) {
     const weapon = WEAPONS[core.startWeapon];
     const levels = weapon?.levels || [];
@@ -235,6 +277,7 @@ export class MenuScreens {
     this.menu.innerHTML = `<main class="panel menu-panel">
       <div class="account-badge">👤 <b>${esc(this.network.username)}</b>${this.network.isBetaTester ? '<span class="beta-badge">BETA</span>' : ''}</div><h1 class="logo">A REBUNDACIA</h1>
       <p class="sub menu-intro">Sobreviva à horda. Passe raspando nos inimigos durante o Dash para ativar o Overclock.</p>
+      <section class="overclock-explainer"><h2>O que é o Overclock?</h2><p>É o multiplicador de combate da run: ao acertar um inimigo de raspão durante o Dash, você ativa o Overclock, zera a recarga do Dash, carrega parte da Ultimate e recebe um multiplicador de cadência, dano crítico e efeitos visuais enquanto a carga estiver ativa. Encadeie novas raspadas antes do fim para aumentar o combo até <b>x6</b>.</p></section>
       <p class="menu-warning" role="note">Este jogo não contem imagens ou identidades de pessoas reais ou que não conscentiram o uso da mesma para INSPIRAÇÃO e nada além disso!</p>
       <div class="class-picker">${Object.values(this.cores).map((item) => { const name = characterName(item.name); return `<div class="core-card-wrap"><button class="core-card ${item.id === core.id ? 'selected' : ''}" data-core="${item.id}" style="--c:${item.color}">${item.splash ? `<img class="core-splash" src="${item.splash}" alt="Splashart de ${esc(name)}">` : ''}<div class="core-copy"><strong class="character-name">${esc(name)}</strong><small>${esc(item.role)}</small><span class="character-weapon">${esc(item.weaponName)} · Ultimate: ${esc(item.ultimate)}</span></div></button>${item.id === core.id ? `<button type="button" class="profile-expand ${this.profileOpen ? 'is-open' : ''}" id="btn-profile" aria-expanded="${this.profileOpen ? 'true' : 'false'}" aria-label="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}" title="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}">⤢</button>` : ''}</div>`; }).join('')}</div>
       ${this._profileHtml(core)}
@@ -272,8 +315,8 @@ export class MenuScreens {
     this.menu.classList.remove('hidden');
   }
 
-  showPause(onResume, onMenu) {
-    this.pause.innerHTML = `<div class="panel pause-panel"><h2>Pausado</h2><p class="sub">A run está congelada.</p><button class="btn primary" id="btn-resume">Continuar <kbd>Esc</kbd></button><button class="btn" id="btn-quit">Abandonar run</button>${this._musicHtml()}${this._audioHtml()}</div>`;
+  showPause(onResume, onMenu, player = null) {
+    this.pause.innerHTML = `<div class="panel pause-panel"><h2>Pausado</h2><p class="sub">A run está congelada.</p><button class="btn primary" id="btn-resume">Continuar <kbd>Esc</kbd></button><button class="btn" id="btn-quit">Abandonar run</button>${this._runBuildHtml(player)}${this._musicHtml()}${this._audioHtml()}</div>`;
     this.pause.querySelector('#btn-resume').onclick = onResume;
     this.pause.querySelector('#btn-quit').onclick = onMenu;
     this._bindAudio(this.pause);
