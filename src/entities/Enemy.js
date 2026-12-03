@@ -17,6 +17,8 @@ export class Enemy {
     this.flash = 0; this.phase = Math.random() * TAU; this.rot = Math.random() * TAU;
     this.bossAttack = null; this.bossAttackIndex = 0; this.bossAttackCooldown = def.boss ? 1.45 : 0;
     this.bossProjectiles = []; this.bossHazard = null; this.bossMinion = false;
+    this.rangedCooldown = def.ranged ? Math.random() * (def.ranged.cooldown * 0.65) + 0.7 : 0;
+    this.rangedTelegraph = null; this.rangedShotCount = 0;
     this.stuckT = 0; this.phaseT = 0; this.routeCooldown = 0; this.routePoint = null; this.lastDistance = Infinity;
     return this;
   }
@@ -48,6 +50,53 @@ export class Enemy {
       world.spawnBossMinions?.(this, Math.min(4, 2 + Math.floor(tier / 3)));
       attack.phase = 'recover'; attack.timer = 0.38;
     }
+  }
+
+  _beginRangedAttack(world) {
+    const ranged = this.def.ranged, p = world.player;
+    if (!ranged || !p || p.dead) return;
+    const dx = p.x - this.x, dy = p.y - this.y, distance = Math.hypot(dx, dy) || 1;
+    const spread = (Math.random() - 0.5) * (ranged.spread || 0);
+    const angle = Math.atan2(dy, dx) + spread;
+    this.rangedTelegraph = { timer: ranged.telegraph, angle, targetX: p.x, targetY: p.y };
+    world.audio?.enemyTelegraph?.();
+  }
+
+  _releaseRangedAttack(world) {
+    const ranged = this.def.ranged, telegraph = this.rangedTelegraph;
+    if (!ranged || !telegraph) return;
+    const speed = ranged.speed, projectile = {
+      x: this.x + Math.cos(telegraph.angle) * (this.r + 8), y: this.y + Math.sin(telegraph.angle) * (this.r + 8),
+      vx: Math.cos(telegraph.angle) * speed, vy: Math.sin(telegraph.angle) * speed,
+      age: 0, distance: 0, maxDistance: ranged.range, r: ranged.radius, damage: this.damage * (ranged.damage / Math.max(1, this.def.damage)),
+      color: ranged.color, type: ranged.projectile, splash: ranged.splash || 0, source: { damage: this.damage, knockbackResistance: this.knockbackResistance, def: this.def }, active: true,
+    };
+    world.spawnEnemyProjectile?.(projectile);
+    this.rangedShotCount++;
+    this.rangedTelegraph = null;
+    this.rangedCooldown = ranged.cooldown * (0.88 + Math.random() * 0.24);
+  }
+
+  _updateRangedAttack(dt, world) {
+    const ranged = this.def.ranged;
+    if (!ranged || this.def.boss) return;
+    if (this.rangedTelegraph) {
+      this.rangedTelegraph.timer -= dt;
+      if (this.rangedTelegraph.timer <= 0) this._releaseRangedAttack(world);
+      return;
+    }
+    this.rangedCooldown -= dt;
+    if (this.rangedCooldown <= 0) this._beginRangedAttack(world);
+  }
+
+  _drawRangedTelegraph(ctx, world) {
+    const telegraph = this.rangedTelegraph, ranged = this.def.ranged;
+    if (!telegraph || !ranged) return;
+    const pulse = 0.55 + 0.45 * Math.sin(world.time * 20), length = Math.min(ranged.range, 760);
+    ctx.save(); ctx.rotate(telegraph.angle); ctx.globalAlpha = 0.3 + pulse * 0.45;
+    ctx.strokeStyle = ranged.color; ctx.shadowColor = ranged.color; ctx.shadowBlur = 12; ctx.lineWidth = 3;
+    ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(this.r + 6, 0); ctx.lineTo(length, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha *= 0.7; ctx.fillStyle = ranged.color; ctx.beginPath(); ctx.arc(length, 0, 9 + pulse * 5, 0, TAU); ctx.fill(); ctx.restore();
   }
 
   _updateBossAttack(dt, world) {
@@ -148,6 +197,15 @@ export class Enemy {
         this.vx += (dx * this.speed * telegraphSlow - this.vx) * k;
         this.vy += (dy * this.speed * telegraphSlow - this.vy) * k;
       }
+    } else if (def.ranged) {
+      const preferred = def.ranged.preferredRange;
+      const distanceFactor = d < preferred * 0.82 ? -1 : d > preferred * 1.18 ? 0.58 : 0;
+      const strafe = Math.sin(world.time * 0.9 + this.phase) * 0.28;
+      const rx = dx * distanceFactor - dy * strafe, ry = dy * distanceFactor + dx * strafe;
+      const terrainFactor = Math.min(this.terrainSlow || 1, this.signalSlow || 1);
+      this.vx += (rx * this.speed * terrainFactor - this.vx) * k;
+      this.vy += (ry * this.speed * terrainFactor - this.vy) * k;
+      this._updateRangedAttack(dt, world);
     } else {
       const terrainFactor = Math.min(this.terrainSlow || 1, this.signalSlow || 1);
       this.vx += (dx * this.speed * terrainFactor - this.vx) * k;
@@ -205,6 +263,7 @@ export class Enemy {
     const def = this.def, r = this.r;
     ctx.save(); ctx.translate(this.x, this.y);
     ctx.globalAlpha = this.phaseT > 0 ? 0.48 : 1;
+    if (def.ranged && !def.boss) this._drawRangedTelegraph(ctx, world);
     if (def.boss) {
       this._drawBossTelegraph(ctx, world);
       ctx.rotate(this.rot);

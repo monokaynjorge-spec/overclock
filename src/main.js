@@ -46,7 +46,7 @@ const music = new MusicPlayer(audio, save);
 const world = {
   arena: ARENA, time: 0, tick: 0, kills: 0, pending: 0, spawnT: 1, hurtT: 0, pulseT: 0, directorWave: null, dragQueenMode: false, c4Charges: [], c4Explosions: [],
   wave: 1, waveSpawned: 0, waveQuota: waveQuota(1), waveKills: 0, runComplete: false, runFinalized: false, runCoins: 0, startingRun: false, lastRunSelection: null, unlockedPart: 1, bossesSpawned: new Set(), bossesDefeated: new Set(), activeBossLevel: null, healDrops: 0, maxHealDrops: 3,
-  enemies: [], enemyPool: [], player: null, damageByWeapon: {}, fatalErrors: [], routerPulses: [], thermalPuddles: [], chainArcs: [],
+  enemies: [], enemyPool: [], player: null, damageByWeapon: {}, fatalErrors: [], routerPulses: [], thermalPuddles: [], chainArcs: [], enemyProjectiles: [],
   camera, audio, save,
   spatial: new SpatialGrid(96),
   particles: new ParticleSystem(),
@@ -118,7 +118,7 @@ async function startRun(requestedSelection = null) {
     world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
     world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
     world.hurtT = 0; world.pulseT = 0; world.directorWave = null; world.dragQueenMode = false; world.damageByWeapon = {};
-    world.projectiles.clear(); world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset();
+    world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset();
     const p = new Player(core, { composedSprite });
     p.x = ARENA.w / 2; p.y = ARENA.h / 2;
     world.player = p;
@@ -143,7 +143,7 @@ function toMenu() {
   state = STATE.MENU; world.player = null;
   for (const e of world.enemies) world.enemyPool.push(e);
   world.enemies.length = 0;
-  world.projectiles.clear(); world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset(); world.directorWave = null; world.dragQueenMode = false;
+  world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset(); world.directorWave = null; world.dragQueenMode = false;
   hud.show(false); screens.showMenu(startRun);
 }
 
@@ -253,6 +253,68 @@ world.collectPickup = (pk) => {
     world.particles.burst(pk.x, pk.y, '#ffd43b', 7, 170, 0.24, 2);
   }
 };
+
+world.spawnEnemyProjectile = (projectile) => {
+  if (world.enemyProjectiles.length >= 180) return;
+  world.enemyProjectiles.push(projectile);
+};
+
+function circleHitsRect(circle, rect) {
+  if (!rect || rect.destroyed) return false;
+  const nx = Math.max(rect.x, Math.min(rect.x + rect.w, circle.x));
+  const ny = Math.max(rect.y, Math.min(rect.y + rect.h, circle.y));
+  const dx = circle.x - nx, dy = circle.y - ny;
+  return dx * dx + dy * dy <= circle.r * circle.r;
+}
+
+function updateEnemyProjectiles(dt) {
+  const p = world.player, arena = world.arena;
+  for (const projectile of world.enemyProjectiles) {
+    if (!projectile.active) continue;
+    const step = Math.hypot(projectile.vx, projectile.vy) * dt;
+    projectile.x += projectile.vx * dt; projectile.y += projectile.vy * dt;
+    projectile.age += dt; projectile.distance += step;
+    if (projectile.age > 5 || projectile.distance >= projectile.maxDistance || projectile.x < projectile.r || projectile.y < projectile.r || projectile.x > arena.w - projectile.r || projectile.y > arena.h - projectile.r) {
+      projectile.active = false; continue;
+    }
+    if (world.office.obstacles.some((obstacle) => circleHitsRect(projectile, obstacle))) {
+      projectile.active = false;
+      world.particles.burst(projectile.x, projectile.y, projectile.color, 5, 120, 0.16, 1.5);
+      continue;
+    }
+    if (!p || p.dead || Math.hypot(projectile.x - p.x, projectile.y - p.y) > projectile.r + p.r) continue;
+    projectile.active = false;
+    const hit = hurtPlayer(projectile.source, projectile.damage, projectile.x, projectile.y);
+    if (hit && projectile.splash > 0) {
+      world.particles.ring(projectile.x, projectile.y, projectile.color, projectile.splash, 0.3, 4);
+    }
+    world.particles.burst(projectile.x, projectile.y, projectile.color, 10, 240, 0.28, 2.2);
+    if (state === STATE.GAME_OVER) break;
+  }
+  world.enemyProjectiles = world.enemyProjectiles.filter((projectile) => projectile.active);
+}
+
+function drawEnemyProjectiles(ctx, cam) {
+  for (const projectile of world.enemyProjectiles) {
+    if (!projectile.active || !cam.inView(projectile.x, projectile.y, projectile.r + 18)) continue;
+    ctx.save(); ctx.translate(projectile.x, projectile.y);
+    const angle = Math.atan2(projectile.vy, projectile.vx), pulse = 1 + Math.sin(projectile.age * 24) * 0.12;
+    ctx.rotate(angle); ctx.globalAlpha = 0.9; ctx.shadowColor = projectile.color; ctx.shadowBlur = 14;
+    if (projectile.type === 'shell') {
+      ctx.fillStyle = projectile.color; ctx.strokeStyle = '#fff0c2'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, projectile.r * pulse, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff0c2'; ctx.fillRect(-projectile.r * 0.7, -2, projectile.r * 1.4, 4);
+    } else if (projectile.type === 'orb') {
+      ctx.fillStyle = projectile.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, projectile.r * pulse, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.arc(-projectile.r * 0.5, -projectile.r * 0.5, projectile.r * 0.55, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    } else {
+      ctx.fillStyle = projectile.color; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2;
+      ctx.fillRect(-projectile.r * 1.8, -projectile.r * 0.48, projectile.r * 3.6, projectile.r * 0.96); ctx.strokeRect(-projectile.r * 1.8, -projectile.r * 0.48, projectile.r * 3.6, projectile.r * 0.96);
+    }
+    ctx.restore();
+  }
+}
 
 function spawnEnemy(def, x, y) {
   const e = world.enemyPool.pop() || new Enemy();
@@ -779,6 +841,7 @@ function simulate(dt) {
   spawner(dt);
   for (const e of world.enemies) if (e.alive) { e.terrainSlow = onThermalPuddle(e) ? 0.75 : 1; e.signalSlowT = Math.max(0, (e.signalSlowT || 0) - dt); e.signalSlowAmount = e.signalSlowT > 0 ? (e.signalSlowAmount || 0) : 0; e.signalSlow = 1 - e.signalSlowAmount; e.update(dt, world); }
   resolveBossProjectiles();
+  updateEnemyProjectiles(dt);
   updateDirectorWave(dt);
   updateC4(dt);
 
@@ -893,6 +956,7 @@ function render(real) {
   if (p) {
     world.pickups.draw(ctx, camera);
     world.projectiles.draw(ctx, camera);
+    drawEnemyProjectiles(ctx, camera);
     for (const e of world.enemies) if (e.alive && camera.inView(e.x, e.y, e.def.boss ? e.r * 1.5 : 40)) e.draw(ctx, world);
     drawFatalErrors(ctx, camera);
     p.draw(ctx, world.time);
