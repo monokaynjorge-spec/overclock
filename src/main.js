@@ -510,10 +510,11 @@ function killEnemy(e, hitInfo = {}) {
     world.particles.ring(e.x, e.y, e.def.color, 440, 0.85, 9);
     world.particles.burst(e.x, e.y, e.def.color, 46, 560, 0.7, 3.4);
   }
+  const coinDropRate = 0.7;
   const coinValue = !world.coinRunEnabled ? 0
-    : e.def.boss && Math.random() < (1 / 3) ? 25 + Math.floor(Math.random() * 26)
-      : e.def.elite && Math.random() < (1 / 3) ? 5 + Math.floor(Math.random() * 8)
-        : Math.random() < 0.05 ? 1 : 0;
+    : e.def.boss && Math.random() < (1 / 3) * coinDropRate ? 25 + Math.floor(Math.random() * 26)
+      : e.def.elite && Math.random() < (1 / 3) * coinDropRate ? 5 + Math.floor(Math.random() * 8)
+        : Math.random() < 0.05 * coinDropRate ? 1 : 0;
   if (coinValue > 0) {
     const coin = world.pickups.acquire();
     if (coin) coin.init('coin', e.x, e.y, coinValue);

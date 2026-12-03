@@ -22,7 +22,8 @@ const item = (id, name, category, price, kind) => ({
 export const STORE_ITEMS = Object.freeze([
   ...CUSTOM_OUTFIT_IDS.map((id, index) => item(id, { outfit_default: 'Traje Default', outfit_goku: 'Traje Goku', outfit_shinigami: 'Traje Shinigami', outfit_cyber: 'Traje Cyber' }[id], 'outfits', index === 0 ? 0 : [700, 750, 650][index - 1], 'outfit')),
   ...CUSTOM_HAIR_IDS.map((id, index) => item(id, { hair_default: 'Cabelo Default', hair_goku: 'Cabelo Goku', hair_ichigo: 'Cabelo Ichigo', hair_visor: 'Visor Cyber' }[id], 'hair', index === 0 ? 0 : [160, 180, 220][index - 1], 'hair')),
-  ...PRIMARY_WEAPON_IDS.map((id, index) => ({ id, name: WEAPONS[id].name, category: 'primary_weapons', price: index === 0 ? 0 : [420, 480, 540, 600, 680][index - 1], preview: WEAPONS[id].iconImage || WEAPONS[id].sprite || '' })),
+  // Insulina permanece gratuita; Cigarros fica logo abaixo da arma mais cara.
+  ...PRIMARY_WEAPON_IDS.map((id, index) => ({ id, name: WEAPONS[id].name, category: 'primary_weapons', price: index === 0 ? 0 : [640, 480, 540, 600, 680][index - 1], preview: WEAPONS[id].iconImage || WEAPONS[id].sprite || '' })),
 ]);
 export const STORE_CATEGORIES = Object.freeze([{ id: 'outfits', label: 'Roupas & Trajes' }, { id: 'hair', label: 'Cabelos & Visores' }, { id: 'primary_weapons', label: 'Armas Principais' }]);
 export const STORE_ITEM_BY_ID = Object.freeze(Object.fromEntries(STORE_ITEMS.map((entry) => [entry.id, entry])));

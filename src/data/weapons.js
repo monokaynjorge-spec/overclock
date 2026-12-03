@@ -29,8 +29,8 @@ export const WEAPONS = {
       { damage: 9, cooldown: 0.82, count: 1, speed: 520, pierce: 0, spread: 0, range: 520, life: 1.05, knock: 36, projectileRadius: 4, projectileScale: 0.5, ricochets: 1, bounceRange: 220, loopEvery: 5, loopBurst: 5 },
       { damage: 10, cooldown: 0.76, count: 1, speed: 550, pierce: 0, spread: 0, range: 570, life: 1.07, knock: 38, projectileRadius: 4, projectileScale: 0.5, ricochets: 2, bounceRange: 240, loopEvery: 5, loopBurst: 5, up: '+dano, velocidade, alcance e +1 ricochete' },
       { damage: 11, cooldown: 0.72, count: 2, speed: 580, pierce: 0, spread: 0.02, range: 620, life: 1.1, knock: 40, projectileRadius: 4, projectileScale: 0.5, ricochets: 3, bounceRange: 260, loopEvery: 4, loopBurst: 5, up: '+1 bloco, ricochete e loop a cada 4 ataques' },
-      { damage: 12, cooldown: 0.68, count: 2, speed: 610, pierce: 0, spread: 0.025, range: 670, life: 1.12, knock: 42, projectileRadius: 4, projectileScale: 0.5, ricochets: 4, bounceRange: 280, loopEvery: 4, loopBurst: 5, up: '+dano, velocidade, alcance e +1 ricochete' },
-      { damage: 13, cooldown: 0.64, count: 3, speed: 640, pierce: 0, spread: 0.035, range: 720, life: 1.15, knock: 44, projectileRadius: 4, projectileScale: 0.5, ricochets: 5, bounceRange: 300, loopEvery: 3, loopBurst: 5, up: '+1 bloco, ricochete; Loop a cada 3 ataques' },
+      { damage: 11, cooldown: 0.70, count: 2, speed: 600, pierce: 0, spread: 0.025, range: 650, life: 1.1, knock: 40, projectileRadius: 4, projectileScale: 0.5, ricochets: 3, bounceRange: 270, loopEvery: 4, loopBurst: 4, up: '+alcance e estabilidade' },
+      { damage: 12, cooldown: 0.68, count: 2, speed: 620, pierce: 0, spread: 0.03, range: 680, life: 1.12, knock: 42, projectileRadius: 4, projectileScale: 0.5, ricochets: 4, bounceRange: 290, loopEvery: 4, loopBurst: 4, up: '+alcance e ricochete controlado' },
     ],
   },
   sentada: {
@@ -165,7 +165,9 @@ export function getWeaponStats(id, level = 1) {
   let previousDamageGain = Infinity;
   let previousCooldownGain = Infinity;
   for (let current = 4; current <= target; current++) {
-    const factor = current === 4 ? 0.65 : current === 5 ? 0.45 : Math.max(0.18, 0.38 * Math.pow(0.82, current - 5));
+    const factor = id === 'console_log'
+      ? (current === 4 ? 0.45 : current === 5 ? 0.3 : Math.max(0.1, 0.22 * Math.pow(0.82, current - 5)))
+      : (current === 4 ? 0.65 : current === 5 ? 0.45 : Math.max(0.18, 0.38 * Math.pow(0.82, current - 5)));
     const previousRaw = raw[current - 2] || raw[raw.length - 1];
     const nextRaw = raw[current - 1];
     if (nextRaw) {
