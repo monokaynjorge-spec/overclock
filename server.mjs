@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { ALL_CUSTOM_ITEM_IDS, BODY_TYPES, DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS, STORE_ITEM_BY_ID } from './src/data/customItems.js';
+import { ALL_CUSTOM_ITEM_IDS, BODY_TYPES, DEFAULT_UNLOCKED_ITEMS, PRIMARY_WEAPON_IDS, PROFILE_DEFAULTS, STORE_ITEM_BY_ID } from './src/data/customItems.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3001;
@@ -244,16 +244,17 @@ const server = createServer(async (req, res) => {
       }
       const selected = {
         bodyType: String(config.bodyType), outfitId: String(config.outfitId || ''),
-        hairId: String(config.hairId || ''), weaponId: 'weapon_default',
+        hairId: String(config.hairId || ''), weaponId: String(config.weaponId || 'insulina'),
       };
-      const categories = { outfitId: 'outfits', hairId: 'hair' };
+      const categories = { outfitId: 'outfits', hairId: 'hair', weaponId: 'primary_weapons' };
       const owned = new Set(player.unlocked_items);
       for (const [field, category] of Object.entries(categories)) {
         const item = STORE_ITEM_BY_ID[selected[field]];
         if (!item || item.category !== category || !owned.has(selected[field])) {
           return errorResponse(res, 422, 'item_nao_desbloqueado', 'Todos os itens escolhidos precisam estar desbloqueados na conta.');
         }
-        if (!item.assets?.[selected.bodyType]) return errorResponse(res, 422, 'sprite_incompativel', 'O sprite escolhido não existe para este biotipo.');
+        if (category === 'primary_weapons' && !PRIMARY_WEAPON_IDS.includes(selected[field])) return errorResponse(res, 422, 'arma_invalida', 'A arma escolhida não pertence ao catálogo principal.');
+        if (category !== 'primary_weapons' && !item.assets?.[selected.bodyType]) return errorResponse(res, 422, 'sprite_incompativel', 'O sprite escolhido não existe para este biotipo.');
       }
       const profiles = { ...(player.profiles || PROFILE_DEFAULTS), profile1: selected };
       const { data: updated, error } = await supabase.from('players').update({ profiles }).eq('id', player.id).select(PLAYER_FIELDS).single();
