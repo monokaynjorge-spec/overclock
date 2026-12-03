@@ -142,13 +142,14 @@ export const NetworkProfile = {
     if (!this.authenticated) await this.restoreSession();
     if (!this.authenticated) return { ok: false, skipped: true, message: 'Faça login para publicar no ranking.' };
     const score = Math.max(0, Math.floor(Number(result.score) || 0));
+    const timeSeconds = Math.max(0, Math.floor(Number(result.timeSeconds ?? result.time) || 0));
     try {
-      const response = await fetch(apiUrl('/api/score'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ ...result, score }) });
+      const response = await fetch(apiUrl('/api/score'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ ...result, score, timeSeconds }) });
       const { value } = await parseResponse(response); if (value.ranking) this.ranking = value.ranking; return { ...value, ok: response.ok && value.ok };
     } catch { return { ok: false, skipped: true }; }
   },
   rankingHtml() {
     if (!this.ranking.length) return '<p class="ranking-empty">Nenhuma pontuação online registrada ainda.</p>';
-    return `<div class="ranking-table"><div class="ranking-row ranking-head"><span>#</span><span>Jogador</span><span>Pontos</span><span>Personagem</span><span>Cenário</span><span>Tempo</span><span>Wave</span></div>${this.ranking.slice(0, 10).map((r, i) => { const run = r.lastRun || r; return `<div class="ranking-row"><span>${i + 1}</span><strong>${esc(r.nickname || r.player_name)}</strong><b>${Number(r.score || 0).toLocaleString('pt-BR')}</b><span class="character-name">${esc(characterName(r.character || run.character))}</span><span>${esc(run.scenario || '—')}</span><span>${formatTime(run.time)}</span><span>Wave ${Math.max(1, Math.floor(Number(run.wave) || 1))}</span></div>`; }).join('')}</div>`;
+    return `<div class="ranking-table"><div class="ranking-row ranking-head"><span>#</span><span>Jogador</span><span>Pontos</span><span>Personagem</span><span>Cenário</span><span>Tempo</span><span>Wave</span></div>${this.ranking.slice(0, 10).map((r, i) => { const run = r.lastRun || r; const time = run.time ?? run.time_seconds; return `<div class="ranking-row"><span>${i + 1}</span><strong>${esc(r.nickname || r.player_name)}</strong><b>${Number(r.score || 0).toLocaleString('pt-BR')}</b><span class="character-name">${esc(characterName(r.character || run.character))}</span><span>${esc(run.scenario || '—')}</span><span>${formatTime(time)}</span><span>Wave ${Math.max(1, Math.floor(Number(run.wave) || 1))}</span></div>`; }).join('')}</div>`;
   },
 };
