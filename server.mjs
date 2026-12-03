@@ -108,6 +108,8 @@ async function authenticatedPlayer(req) {
   return playerFromRow(data);
 }
 const cleanCharacter = (value) => { const name = String(value ?? '').trim().toUpperCase(); return name === 'O DIRETOR' ? 'ALEJANDRO' : name.slice(0, 32); };
+const cleanScenario = (value) => String(value ?? '').trim().slice(0, 64);
+const cleanRunTime = (value) => Math.max(0, Math.min(21600, Math.floor(Number(value) || 0)));
 const isBetterScore = (score, wave, current) => score > Number(current?.score || 0) || (score === Number(current?.score || 0) && wave > Number(current?.wave || 0));
 
 function route(pathname, method) {
@@ -132,12 +134,12 @@ function presentRow(row) {
   const wave = Math.max(1, Math.floor(Number(row.wave) || 1));
   const character = cleanCharacter(row.character);
   const createdAt = row.created_at || new Date().toISOString();
-  const lastRun = { wave, score, character, time: 0, level: 1, kills: 0, scenario: '' };
+  const lastRun = { wave, score, character, time: cleanRunTime(row.time_seconds), level: Math.max(1, Math.floor(Number(row.level) || 1)), kills: Math.max(0, Math.floor(Number(row.kills) || 0)), scenario: cleanScenario(row.scenario) };
   return { id: row.id, player_id: row.player_id, nickname: row.player_name, player_name: row.player_name, ip: '', score, wave, character, patch: row.patch, createdAt, lastRun };
 }
 async function rankingRows() {
   const { data, error } = await supabase.from('rankings')
-    .select('id, player_id, player_name, character, wave, score, patch, created_at')
+    .select('id, player_id, player_name, character, wave, score, time_seconds, level, kills, scenario, patch, created_at')
     .eq('patch', PATCH_VERSION).order('score', { ascending: false }).order('wave', { ascending: false }).order('created_at', { ascending: true }).limit(MAX_RANKING);
   if (error) throw error;
   return (data || []).map(presentRow);
@@ -269,15 +271,19 @@ const server = createServer(async (req, res) => {
       const score = Math.max(0, Math.floor(Number(payload.score) || 0));
       const wave = Math.max(1, Math.floor(Number(payload.wave) || 1));
       const character = cleanCharacter(payload.character);
-      const { data: existing, error: lookupError } = await supabase.from('rankings').select('id, player_id, player_name, character, wave, score, patch, created_at').eq('patch', PATCH_VERSION).eq('player_id', player.id).order('score', { ascending: false }).order('wave', { ascending: false }).limit(1).maybeSingle();
+      const timeSeconds = cleanRunTime(payload.timeSeconds ?? payload.time);
+      const level = Math.max(1, Math.min(10000, Math.floor(Number(payload.level) || 1)));
+      const kills = Math.max(0, Math.min(500000, Math.floor(Number(payload.kills) || 0)));
+      const scenario = cleanScenario(payload.scenario);
+      const { data: existing, error: lookupError } = await supabase.from('rankings').select('id, player_id, player_name, character, wave, score, time_seconds, level, kills, scenario, patch, created_at').eq('patch', PATCH_VERSION).eq('player_id', player.id).order('score', { ascending: false }).order('wave', { ascending: false }).limit(1).maybeSingle();
       if (lookupError) throw lookupError;
       if (!existing) {
-        const { data: inserted, error } = await supabase.from('rankings').insert({ player_id: player.id, player_name: player.username, character, wave, score, patch: PATCH_VERSION }).select('id, player_id, player_name, character, wave, score, patch, created_at').single();
+        const { data: inserted, error } = await supabase.from('rankings').insert({ player_id: player.id, player_name: player.username, character, wave, score, time_seconds: timeSeconds, level, kills, scenario, patch: PATCH_VERSION }).select('id, player_id, player_name, character, wave, score, time_seconds, level, kills, scenario, patch, created_at').single();
         if (error) throw error;
         return json(res, 201, { ok: true, improved: true, entry: presentRow(inserted), patch: PATCH_VERSION, ranking: await rankingRows() });
       }
       if (!isBetterScore(score, wave, existing)) return json(res, 200, { ok: true, preserved: true, entry: presentRow(existing), patch: PATCH_VERSION, ranking: await rankingRows() });
-      const { data: updated, error: updateError } = await supabase.from('rankings').update({ score, wave, character, player_name: player.username, created_at: new Date().toISOString() }).eq('id', existing.id).select('id, player_id, player_name, character, wave, score, patch, created_at').single();
+      const { data: updated, error: updateError } = await supabase.from('rankings').update({ score, wave, character, time_seconds: timeSeconds, level, kills, scenario, player_name: player.username, created_at: new Date().toISOString() }).eq('id', existing.id).select('id, player_id, player_name, character, wave, score, time_seconds, level, kills, scenario, patch, created_at').single();
       if (updateError) throw updateError;
       return json(res, 200, { ok: true, improved: true, entry: presentRow(updated), patch: PATCH_VERSION, ranking: await rankingRows() });
     }
