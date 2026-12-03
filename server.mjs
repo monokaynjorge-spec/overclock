@@ -176,7 +176,7 @@ const server = createServer(async (req, res) => {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para iniciar uma run sincronizada.');
       const token = createRunToken(player);
-      return json(res, 200, { ok: true, coinRunEnabled: player.isBetaTester, runToken: token, startedAt: Date.now() });
+      return json(res, 200, { ok: true, coinRunEnabled: player.isBetaTester, runToken: token, startedAt: Date.now(), player });
     }
     if (kind === 'economy-claim') {
       const player = await authenticatedPlayer(req);
@@ -203,6 +203,9 @@ const server = createServer(async (req, res) => {
       if (error) {
         if (String(error.message || '').includes('claim_exceeds_run_limit')) {
           return errorResponse(res, 422, 'claim_excede_limite', 'A quantidade reivindicada excede o limite desta run.');
+        }
+        if (String(error.message || '').includes('invalid_claim_payload')) {
+          return errorResponse(res, 422, 'claim_invalido', 'Os dados de moedas desta run não passaram pela validação.');
         }
         throw error;
       }

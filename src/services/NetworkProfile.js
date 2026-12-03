@@ -1,6 +1,7 @@
 import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS } from '../data/customItems.js';
 
 const TOKEN_KEY = 'rebundacia_auth_token_v1';
+const PENDING_COIN_CLAIM_KEY = 'rebundacia_pending_coin_claim_v1';
 const configuredServer = String(import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
 const localHost = typeof window !== 'undefined' && /^(?:localhost|127\.0\.0\.1|::1|172\.22\.50\.\d+)$/.test(window.location.hostname);
 const localServer = localHost && window.location.port !== '3001' ? `${window.location.protocol}//${window.location.hostname}:3001` : '';
@@ -8,6 +9,8 @@ const SERVER_BASE = configuredServer || localServer;
 const apiUrl = (path) => `${SERVER_BASE}${path}`;
 const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const writeToken = (value) => { try { if (value) localStorage.setItem(TOKEN_KEY, value); else localStorage.removeItem(TOKEN_KEY); } catch {} };
+const readPendingCoinClaim = () => { try { const raw = localStorage.getItem(PENDING_COIN_CLAIM_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } };
+const writePendingCoinClaim = (value) => { try { if (value) localStorage.setItem(PENDING_COIN_CLAIM_KEY, JSON.stringify(value)); else localStorage.removeItem(PENDING_COIN_CLAIM_KEY); } catch {} };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const formatTime = (seconds) => `${String(Math.floor(Math.max(0, Number(seconds) || 0) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, Number(seconds) || 0) % 60)).padStart(2, '0')}`;
 const characterName = (value) => String(value ?? '').toUpperCase() === 'O DIRETOR' ? 'ALEJANDRO' : String(value ?? '').toUpperCase();
@@ -37,15 +40,23 @@ export const NetworkProfile = {
   get profile1() { return this.player?.profiles?.profile1 || { ...PROFILE_DEFAULTS.profile1 }; },
   authHeaders() { return this.token ? { Authorization: `Bearer ${this.token}` } : {}; },
   _setPlayer(player) { this.player = normalizePlayer(player); this.online = true; return this.player; },
-  async restoreSession() {
-    this.token = readToken();
+  async refreshPlayer() {
     if (!this.token) return false;
     try {
       const response = await fetch(apiUrl('/api/auth/me'), { headers: this.authHeaders(), cache: 'no-store' });
       const { value } = await parseResponse(response);
       if (!response.ok || !value.player) throw new Error('session_invalid');
-      this._setPlayer(value.player); await this.loadRanking(); return true;
-    } catch { this.logout(); return false; }
+      this._setPlayer(value.player);
+      return true;
+    } catch { return false; }
+  },
+  async restoreSession() {
+    this.token = readToken();
+    if (!this.token) return false;
+    if (!(await this.refreshPlayer())) { this.logout(); return false; }
+    await this.flushPendingCoinClaim();
+    await this.loadRanking();
+    return true;
   },
   async authenticate(mode, username, password) {
     const cleanUsername = String(username || '').trim();
@@ -55,7 +66,7 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl(`/api/auth/${mode}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUsername, password }) });
       const { value } = await parseResponse(response);
       if (!response.ok) return { ok: false, message: value.message || 'Não foi possível autenticar.' };
-      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.loadRanking(); return { ...value, player: this.player };
+      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingCoinClaim(); await this.loadRanking(); return { ...value, player: this.player };
     } catch { return { ok: false, message: 'Servidor indisponível. Tente novamente em instantes.' }; }
   },
   logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.runToken = ''; writeToken(''); },
@@ -65,10 +76,13 @@ export const NetworkProfile = {
   },
   async startRun() {
     if (!this.authenticated && !(await this.restoreSession())) return { ok: false, skipped: true };
+    await this.flushPendingCoinClaim();
+    await this.refreshPlayer();
     this.runToken = '';
     try {
       const response = await fetch(apiUrl('/api/economy/start-run'), { method: 'POST', headers: { ...this.authHeaders() } });
       const { value } = await parseResponse(response);
+      if (value.player) this._setPlayer(value.player);
       if (!response.ok || !value.runToken) return { ok: false, message: value.message || 'Moedas da run não sincronizadas.' };
       if (!value.coinRunEnabled) { this.runToken = ''; return { ok: false, skipped: true, coinRunEnabled: false, startedAt: value.startedAt }; }
       this.runToken = value.runToken;
@@ -77,17 +91,30 @@ export const NetworkProfile = {
   },
   async claimRunCoins({ coins, elapsedSeconds, kills }) {
     if (!this.authenticated || !this.isBetaTester || !this.runToken) return { ok: false, skipped: true, applied: 0 };
+    const claim = { playerId: this.player?.id || '', runToken: this.runToken, coins: Math.max(0, Math.floor(Number(coins) || 0)), elapsedSeconds: Math.max(0, Math.floor(Number(elapsedSeconds) || 0)), kills: Math.max(0, Math.floor(Number(kills) || 0)) };
+    writePendingCoinClaim(claim);
     try {
       const response = await fetch(apiUrl('/api/economy/claim-coins'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
-        body: JSON.stringify({ runToken: this.runToken, coins, elapsedSeconds, kills }),
+        body: JSON.stringify(claim),
       });
       const { value } = await parseResponse(response);
-      if (!response.ok) return { ok: false, message: value.message || 'As moedas desta run não foram aceitas.' };
+      if (!response.ok) return { ok: false, retryable: response.status >= 500, message: value.message || 'As moedas desta run não foram aceitas.' };
       if (value.player) this._setPlayer(value.player);
+      writePendingCoinClaim(null);
       this.runToken = '';
       return { ...value, ok: true };
     } catch { return { ok: false, skipped: true }; }
+  },
+  async flushPendingCoinClaim() {
+    const pending = readPendingCoinClaim();
+    if (!pending || !this.authenticated || !this.isBetaTester || pending.playerId !== this.player?.id) return { ok: true, skipped: true };
+    const previousRunToken = this.runToken;
+    this.runToken = pending.runToken;
+    const result = await this.claimRunCoins(pending);
+    if (!result.ok && result.retryable === false) writePendingCoinClaim(pending);
+    this.runToken = previousRunToken;
+    return result;
   },
   async buyItem(itemId) {
     if (!this.authenticated || !this.isBetaTester) return { ok: false, message: 'A loja está disponível apenas no modo BETA.' };
