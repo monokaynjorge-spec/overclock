@@ -4,145 +4,688 @@
     "height": 96,
     "feetY": 94
   },
-  "atlases": {
-    "bases": {
-      "path": "tools/profile-atlases/profile-bases-atlas.png",
-      "grid": [
-        4,
-        2
-      ],
-      "cells": [
-        "base-m-young",
-        "base-m-adult",
-        "base-m-muscular",
-        "base-m-old",
-        "base-f-young",
-        "base-f-adult",
-        "base-f-muscular",
-        "base-f-old"
-      ]
+  "generation": "direct pixel-art drawing; no external outfit/head sprite-sheet crops",
+  "sourceBases": "public/assets/custom/bases/*.png",
+  "paletteReferences": [
+    "tools/profile-atlases/profile-outfits-atlas.png",
+    "tools/profile-atlases/profile-heads-atlas.png"
+  ],
+  "bodyLandmarksFromAlpha": {
+    "base-m-young": {
+      "alphaBBox": {
+        "x0": 18,
+        "y0": 13,
+        "x1": 48,
+        "y1": 92
+      },
+      "head": {
+        "bbox": {
+          "x0": 21,
+          "y0": 13,
+          "x1": 45,
+          "y1": 39
+        },
+        "centerX": 32.0,
+        "faceBBox": {
+          "x0": 23,
+          "y0": 15,
+          "x1": 42,
+          "y1": 37
+        },
+        "hairlineY": 15
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 21,
+          "y0": 38,
+          "x1": 47,
+          "y1": 50
+        },
+        "y": 38,
+        "span": 26
+      },
+      "torso": {
+        "bbox": {
+          "x0": 22,
+          "y0": 38,
+          "x1": 43,
+          "y1": 62
+        },
+        "halfWidth": 8,
+        "centerX": 32.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 20,
+          "y0": 38,
+          "x1": 47,
+          "y1": 62
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 18,
+          "y0": 61,
+          "x1": 47,
+          "y1": 64
+        },
+        "y": 62,
+        "legSplitY": 65
+      },
+      "legs": {
+        "bbox": {
+          "x0": 21,
+          "y0": 64,
+          "x1": 45,
+          "y1": 80
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 19,
+          "y0": 80,
+          "x1": 48,
+          "y1": 92
+        },
+        "y": 80
+      }
     },
-    "outfits": {
-      "path": "tools/profile-atlases/profile-outfits-atlas.png",
-      "grid": [
-        4,
-        4
-      ],
-      "cells": [
-        "outfit-default-m",
-        "outfit-yellow-hoodie-m",
-        "outfit-tech-purple-m",
-        "outfit-cyan-cyber-m",
-        "outfit-red-armor-m",
-        "outfit-white-cropped-m",
-        "outfit-goku-gi-m",
-        "outfit-shinigami-m",
-        "outfit-default-f",
-        "outfit-yellow-hoodie-f",
-        "outfit-tech-purple-f",
-        "outfit-cyan-cyber-f",
-        "outfit-magenta-tech-f",
-        "outfit-navy-tactical-f",
-        "outfit-silver-armor-f",
-        "outfit-dark-cyber-f"
-      ]
+    "base-m-adult": {
+      "alphaBBox": {
+        "x0": 16,
+        "y0": 11,
+        "x1": 50,
+        "y1": 92
+      },
+      "head": {
+        "bbox": {
+          "x0": 19,
+          "y0": 11,
+          "x1": 46,
+          "y1": 37
+        },
+        "centerX": 31.0,
+        "faceBBox": {
+          "x0": 22,
+          "y0": 13,
+          "x1": 45,
+          "y1": 35
+        },
+        "hairlineY": 13
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 18,
+          "y0": 36,
+          "x1": 50,
+          "y1": 48
+        },
+        "y": 36,
+        "span": 32
+      },
+      "torso": {
+        "bbox": {
+          "x0": 22,
+          "y0": 36,
+          "x1": 43,
+          "y1": 61
+        },
+        "halfWidth": 8,
+        "centerX": 32.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 18,
+          "y0": 36,
+          "x1": 49,
+          "y1": 61
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 16,
+          "y0": 60,
+          "x1": 49,
+          "y1": 63
+        },
+        "y": 61,
+        "legSplitY": 64
+      },
+      "legs": {
+        "bbox": {
+          "x0": 18,
+          "y0": 63,
+          "x1": 48,
+          "y1": 80
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 17,
+          "y0": 80,
+          "x1": 48,
+          "y1": 92
+        },
+        "y": 80
+      }
     },
-    "heads": {
-      "path": "tools/profile-atlases/profile-heads-atlas.png",
-      "grid": [
-        4,
-        4
-      ],
-      "cells": [
-        "hair-short-m",
-        "hair-goku-spikes",
-        "hair-ichigo-spikes",
-        "hair-brown-m",
-        "head-yellow-hood",
-        "head-cyan-visor",
-        "head-tactical-mask",
-        "head-future-glasses",
-        "head-tech-ears",
-        "hair-magenta-green",
-        "hair-silver-m",
-        "head-cyan-headset",
-        "hair-short-f",
-        "hair-violet-long-f",
-        "hair-teal-undercut-f",
-        "hair-silver-f"
-      ]
+    "base-m-muscular": {
+      "alphaBBox": {
+        "x0": 12,
+        "y0": 10,
+        "x1": 52,
+        "y1": 92
+      },
+      "head": {
+        "bbox": {
+          "x0": 16,
+          "y0": 10,
+          "x1": 50,
+          "y1": 37
+        },
+        "centerX": 31.0,
+        "faceBBox": {
+          "x0": 19,
+          "y0": 13,
+          "x1": 47,
+          "y1": 35
+        },
+        "hairlineY": 13
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 13,
+          "y0": 36,
+          "x1": 51,
+          "y1": 48
+        },
+        "y": 36,
+        "span": 38
+      },
+      "torso": {
+        "bbox": {
+          "x0": 19,
+          "y0": 36,
+          "x1": 42,
+          "y1": 73
+        },
+        "halfWidth": 9,
+        "centerX": 30.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 13,
+          "y0": 36,
+          "x1": 50,
+          "y1": 73
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 20,
+          "y0": 72,
+          "x1": 47,
+          "y1": 75
+        },
+        "y": 73,
+        "legSplitY": 76
+      },
+      "legs": {
+        "bbox": {
+          "x0": 19,
+          "y0": 75,
+          "x1": 47,
+          "y1": 81
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 15,
+          "y0": 81,
+          "x1": 50,
+          "y1": 92
+        },
+        "y": 81
+      }
+    },
+    "base-m-old": {
+      "alphaBBox": {
+        "x0": 18,
+        "y0": 14,
+        "x1": 49,
+        "y1": 91
+      },
+      "head": {
+        "bbox": {
+          "x0": 19,
+          "y0": 14,
+          "x1": 46,
+          "y1": 39
+        },
+        "centerX": 31.0,
+        "faceBBox": {
+          "x0": 23,
+          "y0": 22,
+          "x1": 44,
+          "y1": 37
+        },
+        "hairlineY": 22
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 20,
+          "y0": 38,
+          "x1": 49,
+          "y1": 50
+        },
+        "y": 38,
+        "span": 29
+      },
+      "torso": {
+        "bbox": {
+          "x0": 23,
+          "y0": 38,
+          "x1": 44,
+          "y1": 62
+        },
+        "halfWidth": 8,
+        "centerX": 33.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 20,
+          "y0": 38,
+          "x1": 47,
+          "y1": 62
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 19,
+          "y0": 61,
+          "x1": 48,
+          "y1": 64
+        },
+        "y": 62,
+        "legSplitY": 65
+      },
+      "legs": {
+        "bbox": {
+          "x0": 21,
+          "y0": 64,
+          "x1": 46,
+          "y1": 79
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 20,
+          "y0": 79,
+          "x1": 48,
+          "y1": 91
+        },
+        "y": 79
+      }
+    },
+    "base-f-young": {
+      "alphaBBox": {
+        "x0": 18,
+        "y0": 11,
+        "x1": 48,
+        "y1": 89
+      },
+      "head": {
+        "bbox": {
+          "x0": 19,
+          "y0": 11,
+          "x1": 44,
+          "y1": 37
+        },
+        "centerX": 31.0,
+        "faceBBox": {
+          "x0": 23,
+          "y0": 13,
+          "x1": 41,
+          "y1": 35
+        },
+        "hairlineY": 13
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 20,
+          "y0": 36,
+          "x1": 45,
+          "y1": 48
+        },
+        "y": 36,
+        "span": 25
+      },
+      "torso": {
+        "bbox": {
+          "x0": 24,
+          "y0": 36,
+          "x1": 41,
+          "y1": 59
+        },
+        "halfWidth": 6,
+        "centerX": 32.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 20,
+          "y0": 36,
+          "x1": 44,
+          "y1": 59
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 19,
+          "y0": 58,
+          "x1": 45,
+          "y1": 61
+        },
+        "y": 59,
+        "legSplitY": 62
+      },
+      "legs": {
+        "bbox": {
+          "x0": 23,
+          "y0": 61,
+          "x1": 45,
+          "y1": 76
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 19,
+          "y0": 76,
+          "x1": 48,
+          "y1": 89
+        },
+        "y": 76
+      }
+    },
+    "base-f-adult": {
+      "alphaBBox": {
+        "x0": 16,
+        "y0": 10,
+        "x1": 49,
+        "y1": 91
+      },
+      "head": {
+        "bbox": {
+          "x0": 19,
+          "y0": 10,
+          "x1": 46,
+          "y1": 36
+        },
+        "centerX": 32.0,
+        "faceBBox": {
+          "x0": 21,
+          "y0": 12,
+          "x1": 44,
+          "y1": 34
+        },
+        "hairlineY": 12
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 18,
+          "y0": 35,
+          "x1": 48,
+          "y1": 47
+        },
+        "y": 35,
+        "span": 30
+      },
+      "torso": {
+        "bbox": {
+          "x0": 22,
+          "y0": 35,
+          "x1": 43,
+          "y1": 60
+        },
+        "halfWidth": 8,
+        "centerX": 32.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 17,
+          "y0": 35,
+          "x1": 48,
+          "y1": 60
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 16,
+          "y0": 59,
+          "x1": 49,
+          "y1": 62
+        },
+        "y": 60,
+        "legSplitY": 63
+      },
+      "legs": {
+        "bbox": {
+          "x0": 23,
+          "y0": 62,
+          "x1": 46,
+          "y1": 77
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 19,
+          "y0": 77,
+          "x1": 49,
+          "y1": 91
+        },
+        "y": 77
+      }
+    },
+    "base-f-muscular": {
+      "alphaBBox": {
+        "x0": 12,
+        "y0": 9,
+        "x1": 50,
+        "y1": 88
+      },
+      "head": {
+        "bbox": {
+          "x0": 16,
+          "y0": 9,
+          "x1": 46,
+          "y1": 35
+        },
+        "centerX": 30.0,
+        "faceBBox": {
+          "x0": 18,
+          "y0": 11,
+          "x1": 43,
+          "y1": 33
+        },
+        "hairlineY": 11
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 15,
+          "y0": 34,
+          "x1": 48,
+          "y1": 46
+        },
+        "y": 34,
+        "span": 33
+      },
+      "torso": {
+        "bbox": {
+          "x0": 20,
+          "y0": 34,
+          "x1": 41,
+          "y1": 58
+        },
+        "halfWidth": 8,
+        "centerX": 30.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 13,
+          "y0": 34,
+          "x1": 48,
+          "y1": 58
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 12,
+          "y0": 57,
+          "x1": 48,
+          "y1": 60
+        },
+        "y": 58,
+        "legSplitY": 61
+      },
+      "legs": {
+        "bbox": {
+          "x0": 15,
+          "y0": 60,
+          "x1": 47,
+          "y1": 75
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 16,
+          "y0": 75,
+          "x1": 50,
+          "y1": 88
+        },
+        "y": 75
+      }
+    },
+    "base-f-old": {
+      "alphaBBox": {
+        "x0": 20,
+        "y0": 12,
+        "x1": 50,
+        "y1": 88
+      },
+      "head": {
+        "bbox": {
+          "x0": 20,
+          "y0": 12,
+          "x1": 47,
+          "y1": 37
+        },
+        "centerX": 31.0,
+        "faceBBox": {
+          "x0": 25,
+          "y0": 22,
+          "x1": 44,
+          "y1": 35
+        },
+        "hairlineY": 22
+      },
+      "shoulders": {
+        "bbox": {
+          "x0": 22,
+          "y0": 36,
+          "x1": 49,
+          "y1": 48
+        },
+        "y": 36,
+        "span": 27
+      },
+      "torso": {
+        "bbox": {
+          "x0": 25,
+          "y0": 36,
+          "x1": 44,
+          "y1": 59
+        },
+        "halfWidth": 7,
+        "centerX": 34.0
+      },
+      "arms": {
+        "bbox": {
+          "x0": 22,
+          "y0": 36,
+          "x1": 49,
+          "y1": 59
+        }
+      },
+      "waist": {
+        "bbox": {
+          "x0": 21,
+          "y0": 58,
+          "x1": 49,
+          "y1": 61
+        },
+        "y": 59,
+        "legSplitY": 62
+      },
+      "legs": {
+        "bbox": {
+          "x0": 28,
+          "y0": 61,
+          "x1": 48,
+          "y1": 76
+        }
+      },
+      "feet": {
+        "bbox": {
+          "x0": 23,
+          "y0": 76,
+          "x1": 50,
+          "y1": 88
+        },
+        "y": 76
+      }
     }
   },
-  "anchorsByBodyType": {
-    "young": {
-      "outfit": {
-        "x": 32,
-        "y": 18,
-        "w": 41,
-        "h": 77
-      },
-      "head": {
-        "x": 32,
-        "y": 12,
-        "w": 34,
-        "h": 27
-      }
-    },
-    "adult": {
-      "outfit": {
-        "x": 32,
-        "y": 17,
-        "w": 45,
-        "h": 79
-      },
-      "head": {
-        "x": 32,
-        "y": 12,
-        "w": 36,
-        "h": 28
-      }
-    },
-    "muscular": {
-      "outfit": {
-        "x": 32,
-        "y": 17,
-        "w": 52,
-        "h": 79
-      },
-      "head": {
-        "x": 32,
-        "y": 11,
-        "w": 38,
-        "h": 29
-      }
-    },
-    "old": {
-      "outfit": {
-        "x": 32,
-        "y": 18,
-        "w": 48,
-        "h": 77
-      },
-      "head": {
-        "x": 32,
-        "y": 11,
-        "w": 36,
-        "h": 29
-      }
-    }
-  },
-  "referenceSheet": "tools/profile-atlases/references/Exemple-General.webp",
-  "referenceIconGrid": {
-    "columns": 10,
-    "rows": [
-      "headwear",
-      "tops",
-      "pants",
-      "shoes"
-    ]
-  },
-  "referenceCostumes": [
-    "Goku-Gi-reference.png",
-    "Shinigami-reference.jpg"
+  "anchorMethod": "alpha>0 silhouette rows + face-skin center; torso, split waist, legs and footwear are measured per base",
+  "verificationSheet": "tools/profile-atlases/profile-dressed-verification.png",
+  "outfits": [
+    "outfit-default-m",
+    "outfit-yellow-hoodie-m",
+    "outfit-tech-purple-m",
+    "outfit-cyan-cyber-m",
+    "outfit-red-armor-m",
+    "outfit-white-cropped-m",
+    "outfit-goku-gi-m",
+    "outfit-shinigami-m",
+    "outfit-default-f",
+    "outfit-yellow-hoodie-f",
+    "outfit-tech-purple-f",
+    "outfit-cyan-cyber-f",
+    "outfit-magenta-tech-f",
+    "outfit-navy-tactical-f",
+    "outfit-silver-armor-f",
+    "outfit-dark-cyber-f"
+  ],
+  "hairAndAccessories": [
+    "hair-short-m",
+    "hair-goku-spikes",
+    "hair-ichigo-spikes",
+    "hair-brown-m",
+    "head-yellow-hood",
+    "head-cyan-visor",
+    "head-tactical-mask",
+    "head-future-glasses",
+    "head-tech-ears",
+    "hair-magenta-green",
+    "hair-silver-m",
+    "head-cyan-headset",
+    "hair-short-f",
+    "hair-violet-long-f",
+    "hair-teal-undercut-f",
+    "hair-silver-f"
+  ],
+  "variantsPerItem": [
+    "young",
+    "adult",
+    "muscular",
+    "old"
   ]
 }

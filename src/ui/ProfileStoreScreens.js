@@ -13,6 +13,7 @@ export class ProfileStoreScreens {
     this.network = network;
     this.category = 'bases';
     this.config = normalizeProfileConfig(network.profile1 || PROFILE_DEFAULTS.profile1);
+    this._paintTokens = new WeakMap();
     this.overlay = document.createElement('div');
     this.overlay.className = 'profile-store-overlay hidden';
     this.overlay.setAttribute('aria-modal', 'true');
@@ -64,8 +65,16 @@ export class ProfileStoreScreens {
 
   async _paint(canvas, config) {
     if (!canvas) return;
-    try { paintProfilePreview(canvas, await composeProfileSprite(config)); }
-    catch { const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    const token = (this._paintTokens.get(canvas) || 0) + 1;
+    this._paintTokens.set(canvas, token);
+    try {
+      const sprite = await composeProfileSprite(config);
+      if (this._paintTokens.get(canvas) === token) paintProfilePreview(canvas, sprite);
+    } catch {
+      if (this._paintTokens.get(canvas) === token) {
+        const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
   }
 
   _show(html) {
@@ -80,22 +89,23 @@ export class ProfileStoreScreens {
     this.overlay.innerHTML = '';
   }
 
-  _selectOptions(category, selected) {
+  _pickerItems(category) {
     const owned = this._owned();
-    const values = STORE_ITEMS.filter((item) => item.category === category && owned.has(item.id)
+    return STORE_ITEMS.filter((item) => item.category === category && owned.has(item.id)
       && (category === 'bases' ? item.gender === this.config.gender : !item.gender || item.gender === 'any' || item.gender === this.config.gender));
-    const fallback = values[0];
-    const chosen = values.some((item) => item.id === selected) ? selected : fallback?.id;
-    return { values, chosen, html: values.map((item) => `<option value="${esc(item.id)}" ${item.id === chosen ? 'selected' : ''}>${esc(item.name)}</option>`).join('') };
   }
 
   _editorHtml() {
     return `<div class="profile-modal-shell"><section class="panel profile-editor-panel">
       <header class="profile-modal-heading"><div><span class="profile-summary-kicker">AVATAR MODULAR · PROFILE 1</span><h2>Editar Visual</h2><p>Escolha entre os itens já desbloqueados.</p></div><button type="button" class="profile-modal-close" data-close-profile aria-label="Fechar">×</button></header>
-      <div class="profile-editor-layout"><div class="profile-preview-frame"><canvas class="profile-editor-preview" width="128" height="192" aria-label="Prévia animada do personagem"></canvas><small>PREVIEW · PIXEL ART</small></div>
-      <form class="profile-editor-form"><label>Gênero<select name="gender"><option value="male" ${this.config.gender === 'male' ? 'selected' : ''}>Masculino</option><option value="female" ${this.config.gender === 'female' ? 'selected' : ''}>Feminino</option></select></label>
-      <label>Base<select name="baseId"></select></label><label>Roupa / Traje<select name="outfitId"></select></label><label>Cabelo / Acessório<select name="hairId"></select></label><label>Arma base<select name="weaponId"></select></label>
-      <p class="profile-modal-status" aria-live="polite"></p><div class="profile-modal-actions"><button type="button" class="btn" data-close-profile>Cancelar</button><button type="submit" class="btn primary profile-save-button">Salvar Profile 1</button></div></form></div>
+      <div class="profile-editor-layout"><div class="profile-preview-frame"><div class="profile-preview-stage"><canvas class="profile-editor-preview" width="64" height="96" aria-label="Prévia do personagem"></canvas></div><small>PREVIEW · PIXEL ART · 4×</small></div>
+      <form class="profile-editor-form"><div class="profile-picker-list">
+        <div class="profile-picker-group"><label>Gênero</label><div class="profile-picker-controls"><button type="button" class="profile-cycle" data-cycle-field="gender" data-direction="-1" aria-label="Gênero anterior">◀</button><output data-picker-value="gender"></output><button type="button" class="profile-cycle" data-cycle-field="gender" data-direction="1" aria-label="Próximo gênero">▶</button></div></div>
+        <div class="profile-picker-group"><label>Silhueta / Base</label><div class="profile-picker-controls"><button type="button" class="profile-cycle" data-cycle-field="baseId" data-direction="-1" aria-label="Base anterior">◀</button><output data-picker-value="baseId"></output><button type="button" class="profile-cycle" data-cycle-field="baseId" data-direction="1" aria-label="Próxima base">▶</button></div></div>
+        <div class="profile-picker-group"><label>Roupa / Traje</label><div class="profile-picker-controls"><button type="button" class="profile-cycle" data-cycle-field="outfitId" data-direction="-1" aria-label="Roupa anterior">◀</button><output data-picker-value="outfitId"></output><button type="button" class="profile-cycle" data-cycle-field="outfitId" data-direction="1" aria-label="Próxima roupa">▶</button></div></div>
+        <div class="profile-picker-group"><label>Cabelo / Acessório</label><div class="profile-picker-controls"><button type="button" class="profile-cycle" data-cycle-field="hairId" data-direction="-1" aria-label="Cabelo ou acessório anterior">◀</button><output data-picker-value="hairId"></output><button type="button" class="profile-cycle" data-cycle-field="hairId" data-direction="1" aria-label="Próximo cabelo ou acessório">▶</button></div></div>
+        <div class="profile-picker-group"><label>Arma base</label><div class="profile-picker-controls"><button type="button" class="profile-cycle" data-cycle-field="weaponId" data-direction="-1" aria-label="Arma anterior">◀</button><output data-picker-value="weaponId"></output><button type="button" class="profile-cycle" data-cycle-field="weaponId" data-direction="1" aria-label="Próxima arma">▶</button></div></div>
+      </div><p class="profile-modal-status" aria-live="polite"></p><div class="profile-modal-actions"><button type="button" class="btn" data-close-profile>Cancelar</button><button type="submit" class="btn primary profile-save-button">Salvar Profile 1</button></div></form></div>
     </section></div>`;
   }
 
@@ -104,34 +114,47 @@ export class ProfileStoreScreens {
     this._show(this._editorHtml());
     const form = this.overlay.querySelector('.profile-editor-form');
     const status = this.overlay.querySelector('.profile-modal-status');
+    const preview = this.overlay.querySelector('.profile-editor-preview');
     const updateFields = () => {
-      for (const category of ['bases', 'outfits', 'hair', 'weapons']) {
-        const field = fieldByCategory[category];
-        const select = form.elements[field];
-        const result = this._selectOptions(category, this.config[field]);
-        select.innerHTML = result.html;
-        if (result.chosen) this.config[field] = result.chosen;
+      const labels = {
+        gender: this.config.gender === 'female' ? 'Feminino' : 'Masculino',
+        baseId: getStoreItem(this.config.baseId)?.name || 'Base',
+        outfitId: getStoreItem(this.config.outfitId)?.name || 'Roupa',
+        hairId: getStoreItem(this.config.hairId)?.name || 'Cabelo / acessório',
+        weaponId: getStoreItem(this.config.weaponId)?.name || 'Arma base',
+      };
+      for (const output of form.querySelectorAll('[data-picker-value]')) {
+        output.textContent = labels[output.dataset.pickerValue] || '';
       }
-      void this._paint(this.overlay.querySelector('.profile-editor-preview'), this.config);
+      for (const button of form.querySelectorAll('[data-cycle-field]')) {
+        const field = button.dataset.cycleField;
+        const items = field === 'gender' ? ['male', 'female'] : this._pickerItems(fieldByCategory[field]);
+        button.disabled = items.length < 2;
+      }
+      void this._paint(preview, this.config);
     };
-    updateFields();
-    form.elements.gender.onchange = () => {
-      this.config.gender = form.elements.gender.value === 'female' ? 'female' : 'male';
-      this.config = this._makeConfigCompatible({ ...this.config, ...defaultForGender(this.config.gender) });
+    const cycleField = (field, direction) => {
+      status.textContent = '';
+      status.classList.remove('error');
+      if (field === 'gender') {
+        this.config.gender = this.config.gender === 'male' ? 'female' : 'male';
+        this.config = this._makeConfigCompatible({ ...this.config, ...defaultForGender(this.config.gender) });
+      } else {
+        const category = fieldByCategory[field];
+        const items = this._pickerItems(category);
+        if (!items.length) return;
+        const currentIndex = items.findIndex((item) => item.id === this.config[field]);
+        const nextIndex = (Math.max(0, currentIndex) + direction + items.length) % items.length;
+        this.config[field] = items[nextIndex].id;
+        if (field === 'baseId') this.config.gender = baseGender(this.config.baseId);
+        this.config = this._makeConfigCompatible(this.config);
+      }
       updateFields();
     };
-    for (const field of ['baseId', 'outfitId', 'hairId', 'weaponId']) form.elements[field].onchange = () => {
-      this.config[field] = form.elements[field].value;
-      if (field === 'baseId') {
-        const chosenBase = getStoreItem(this.config.baseId);
-        if (chosenBase?.gender !== this.config.gender) {
-          this.config.gender = chosenBase?.gender || 'male'; form.elements.gender.value = this.config.gender;
-          this.config = this._makeConfigCompatible(this.config); updateFields(); return;
-        }
-      }
-      status.textContent = '';
-      void this._paint(this.overlay.querySelector('.profile-editor-preview'), this.config);
-    };
+    form.querySelectorAll('[data-cycle-field]').forEach((button) => {
+      button.onclick = () => cycleField(button.dataset.cycleField, Number(button.dataset.direction) || 1);
+    });
+    updateFields();
     form.onsubmit = async (event) => {
       event.preventDefault();
       const button = form.querySelector('.profile-save-button'); button.disabled = true; status.textContent = 'Salvando no servidor…';
