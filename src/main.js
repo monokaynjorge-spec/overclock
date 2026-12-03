@@ -150,7 +150,7 @@ function toMenu() {
 function resume() { if (state === STATE.PAUSED) { state = STATE.PLAYING; screens.hideAll(); input.flush(); } }
 function pauseGame() {
   if (state !== STATE.PLAYING) return;
-  state = STATE.PAUSED; screens.showPause(resume, toMenu);
+  state = STATE.PAUSED; screens.showPause(resume, toMenu, world.player);
 }
 
 function finalizeRun(reason) {
