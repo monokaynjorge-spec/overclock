@@ -3,6 +3,7 @@ import { ProfileStoreScreens } from './ProfileStoreScreens.js';
 import { WEAPONS, MAX_WEAPON_LEVEL } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
 import { pixelIconImage } from './Icons.js';
+import { mountAdminPanel } from './AdminPanel.js';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -195,7 +196,7 @@ export class MenuScreens {
   }
 
   _authHtml() {
-    return `<main class="panel auth-panel"><div class="auth-kicker">SISTEMA DE ACESSO · OVERCLOCK</div><h1 class="logo">A REBUNDÂNCIA</h1><p class="sub">Entre ou crie sua conta para liberar a seleção de personagem e o ranking.</p><div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button><button type="button" class="auth-tab" data-auth-mode="register">Criar Conta</button></div><form class="auth-form"><label>Username<input name="username" maxlength="16" autocomplete="username" required pattern="[A-Za-z0-9_]{3,16}" placeholder="3–16 caracteres"></label><label>Senha <small>(mín. 8 caracteres)</small><input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Sua senha"></label><p class="auth-status" aria-live="polite"></p><button class="btn primary auth-submit" type="submit">Entrar</button></form></main>`;
+    return `<main class="panel auth-panel"><div class="auth-kicker">SISTEMA DE ACESSO · OVERCLOCK</div><h1 class="logo">A REBUNDÂNCIA</h1><p class="sub">Entre ou crie sua conta para liberar a seleção de personagem e o ranking.</p><aside class="epilepsy-warning" role="note"><h2>AVISO DE EPILEPSIA FOTOSSENSÍVEL</h2><p>Uma pequena parcela das pessoas pode apresentar crises convulsivas ou outros sintomas ao ser exposta a certas imagens visuais, incluindo luzes piscando, flashes ou padrões de alto contraste presentes neste jogo. Isso pode ocorrer mesmo em quem não tem histórico de epilepsia ou convulsões.</p><p>Se você ou alguém da sua família tiver histórico de epilepsia ou convulsões, consulte um médico antes de jogar. Interrompa o jogo imediatamente e procure atendimento médico se sentir tontura, visão alterada, espasmos nos olhos ou no rosto, tremores, desorientação, perda momentânea de consciência ou convulsão.</p></aside><div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button><button type="button" class="auth-tab" data-auth-mode="register">Criar Conta</button></div><form class="auth-form"><label>Username<input name="username" maxlength="16" autocomplete="username" required pattern="[A-Za-z0-9_]{3,16}" placeholder="3–16 caracteres"></label><label>Senha <small>(mín. 8 caracteres)</small><input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Sua senha"></label><p class="auth-status" aria-live="polite"></p><button class="btn primary auth-submit" type="submit">Entrar</button></form></main>`;
   }
 
   showAuth() {
@@ -290,13 +291,15 @@ export class MenuScreens {
         </fieldset>
         ${this._musicHtml()}
       </div>
-      <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button></div>
+      <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button>${this.network.player?.role === 'admin' ? '<button type="button" class="btn admin-panel-trigger" id="btn-admin-panel" aria-expanded="false">Admin Panel</button>' : ''}</div>
+      ${this.network.player?.role === 'admin' ? '<section id="admin-panel" class="admin-panel-shell hidden" aria-label="Admin Panel"></section>' : ''}
       <div class="controls"><b class="movement-key">${controlMode === 'cursor' ? 'Mouse' : 'WASD / Setas'}</b><span class="movement-hint">${controlMode === 'cursor' ? 'Mover seguindo o cursor' : 'Mover'}</span><b>Espaço / Shift</b><span>Dash (invulnerável; raspar em inimigos ativa o Overclock)</span><b>Q / E</b><span>Ultimate</span><b>Esc / P</b><span>Pausar</span><b>M</b><span>Mudo</span></div>
       <p class="sub control-note">No modo Cursor, o teclado também continua ativo para Dash, Ultimate, pausa e mudo.</p>
       <div class="menu-info-grid">${this._networkHtml()}${this._rankingHtml()}</div>
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
     </main>`;
+    if (this.network.player?.role === 'admin') mountAdminPanel(this.menu, this.network);
     if (this.network.authenticated) this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
     this.menu.querySelectorAll('[data-core]').forEach((button) => {
       button.onclick = () => { this.selectedId = button.dataset.core; this.showMenu(onPlay); };
