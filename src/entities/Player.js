@@ -607,7 +607,9 @@ export class Player {
       ctx.scale(this.moveDir * (this.core.defaultFacing || 1) * this.scaleX, this.scaleY);
       if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
         const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
-        const bodyStart = 0.28, headEnd = 0.32;
+        // No sprite do Bê12 o rosto termina perto de 20% da altura; manter
+        // esta separação estreita faz a Ultimate ampliar a cabeça, não o tronco.
+        const bodyStart = 0.17, headEnd = 0.20;
         const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY, headH = spriteHeight * headEnd;
         ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * bodyStart, dw, dh * (1 - bodyStart));
         const scaledHeadH = dh * headEnd * headScale, neckY = -dh / 2 + dh * headEnd;
