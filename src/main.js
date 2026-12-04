@@ -82,6 +82,7 @@ function toggleMute() {
 // ---------- caches de desenho (sem alocação por frame) ----------
 const glowCache = new Map();
 const GLOW_SIZE = 64;
+const boltSpriteCache = new Map();
 function colorWithAlpha(color, alpha) {
   const value = String(color || '#ffffff');
   if (value[0] === '#' && (value.length === 7 || value.length === 4)) {
@@ -103,6 +104,19 @@ function glowFor(color) {
   if (glowCache.size > 12) glowCache.delete(glowCache.keys().next().value);
   glowCache.set(color, glow);
   return glow;
+}
+/** Bolt em losango, pré-renderizado para manter contorno/realce nítidos no loop quente. */
+function boltSprite(color) {
+  let sprite = boltSpriteCache.get(color);
+  if (sprite) return sprite;
+  sprite = document.createElement('canvas'); sprite.width = 32; sprite.height = 32;
+  const c = sprite.getContext('2d'); c.imageSmoothingEnabled = false; c.lineJoin = 'miter';
+  c.fillStyle = '#03121e'; c.beginPath(); c.moveTo(16, 1); c.lineTo(31, 16); c.lineTo(16, 31); c.lineTo(1, 16); c.closePath(); c.fill();
+  c.fillStyle = color === '#66d9ff' ? '#08bfff' : color; c.beginPath(); c.moveTo(16, 4); c.lineTo(28, 16); c.lineTo(16, 28); c.lineTo(4, 16); c.closePath(); c.fill();
+  c.fillStyle = '#8cf3ff'; c.beginPath(); c.moveTo(16, 8); c.lineTo(23, 15); c.lineTo(16, 22); c.lineTo(9, 15); c.closePath(); c.fill();
+  c.fillStyle = '#f2ffff'; c.fillRect(14, 12, 4, 5); c.fillRect(13, 18, 3, 2);
+  boltSpriteCache.set(color, sprite);
+  return sprite;
 }
 const vignetteCache = new Map();
 const puddleGradientCache = new Map();
@@ -178,8 +192,8 @@ async function startRun(requestedSelection = null) {
 function toMenu() {
   if (world.player && !world.runFinalized && (state === STATE.PAUSED || state === STATE.PLAYING)) {
     const finalized = finalizeRun('abandon');
-    Promise.allSettled([finalized?.submission, finalized?.coinClaim]).then(() => {
-      void NetworkProfile.loadRanking().then(() => screens._refreshRanking());
+    Promise.allSettled([finalized?.submission, finalized?.playtimeClaim, finalized?.coinClaim]).then(() => {
+      void screens._refreshRanking();
       screens.profileStore._refreshSummary();
     });
   }
@@ -210,10 +224,13 @@ function finalizeRun(reason) {
   const result = { time: t, level: p.level, wave: world.wave, scenario: world.office.scenario?.name || '', kills: world.kills, coins: world.runCoins, score, character: String(p.core.name || '').toUpperCase(), best: st.bestTime, record, reason, gameOverLine: p.core.gameOverLines?.[Math.floor(Math.random() * (p.core.gameOverLines?.length || 1))] || '', submitted: false };
   world.lastRunResult = result;
   const submission = NetworkProfile.submitScore(result).then((out) => { if (out.ok) result.submitted = true; return out; }).catch(() => ({ ok: false }));
+  const playtimeClaim = NetworkProfile.claimRunPlaytime({ elapsedSeconds: Math.floor(t) })
+    .then((out) => { if (out.ok) result.playtimeRecorded = true; else if (!out.skipped) result.playtimeClaimError = out.message || 'Não foi possível sincronizar o tempo jogado.'; return out; })
+    .catch(() => ({ ok: false }));
   const coinClaim = NetworkProfile.claimRunCoins({ coins: world.runCoins, elapsedSeconds: Math.floor(t), kills: world.kills })
     .then((out) => { if (out.ok) result.coinsCredited = out.applied; else if (!out.skipped) result.coinsClaimError = out.message || 'Não foi possível confirmar as moedas.'; return out; })
     .catch(() => ({ ok: false }));
-  return { result, submission, coinClaim };
+  return { result, submission, playtimeClaim, coinClaim };
 }
 
 function gameOver() {
@@ -231,7 +248,7 @@ function gameOver() {
     screens.showGameOver(result, startRun, toMenu);
     world.gameOverReady = true;
   }, 250);
-  Promise.allSettled([finalized.submission, finalized.coinClaim]).finally(showFinal);
+  Promise.allSettled([finalized.submission, finalized.playtimeClaim, finalized.coinClaim]).finally(showFinal);
   world.gameOverReady = false;
 }
 
@@ -354,11 +371,11 @@ function updateEnemyProjectiles(dt) {
 function drawEnemyProjectiles(ctx, cam) {
   for (const projectile of world.enemyProjectiles) {
     if (!projectile.active || !cam.inView(projectile.x, projectile.y, projectile.r + 18)) continue;
-    ctx.save(); ctx.translate(projectile.x, projectile.y);
+    ctx.save(); ctx.translate(projectile.x, projectile.y); ctx.imageSmoothingEnabled = false;
     const angle = Math.atan2(projectile.vy, projectile.vx), pulse = 1 + Math.sin(projectile.age * 24) * 0.12;
     ctx.rotate(angle); ctx.globalAlpha = 0.9;
     // Glow pré-renderizado: evita recalcular o desfoque de sombra a cada frame.
-    const glow = glowFor(projectile.color), glowSize = projectile.r * 6;
+    const glow = glowFor(projectile.color), glowSize = projectile.r * 4.8;
     ctx.drawImage(glow, -glowSize / 2, -glowSize / 2, glowSize, glowSize);
     if (projectile.type === 'shell') {
       ctx.fillStyle = projectile.color; ctx.strokeStyle = '#fff0c2'; ctx.lineWidth = 3;
@@ -368,6 +385,9 @@ function drawEnemyProjectiles(ctx, cam) {
       ctx.fillStyle = projectile.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 0, projectile.r * pulse, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.arc(-projectile.r * 0.5, -projectile.r * 0.5, projectile.r * 0.55, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    } else if (projectile.type === 'bolt') {
+      const size = projectile.r * 4.1 * pulse, sprite = boltSprite(projectile.color);
+      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
     } else {
       ctx.fillStyle = projectile.color; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2;
       ctx.fillRect(-projectile.r * 1.8, -projectile.r * 0.48, projectile.r * 3.6, projectile.r * 0.96); ctx.strokeRect(-projectile.r * 1.8, -projectile.r * 0.48, projectile.r * 3.6, projectile.r * 0.96);
