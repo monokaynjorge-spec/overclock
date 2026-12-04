@@ -2,6 +2,7 @@ import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS } from '../data/customItems.js
 
 const TOKEN_KEY = 'rebundacia_auth_token_v1';
 const PENDING_COIN_CLAIM_KEY = 'rebundacia_pending_coin_claim_v1';
+const PENDING_PLAYTIME_CLAIMS_KEY = 'rebundacia_pending_playtime_claims_v1';
 const configuredServer = String(import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
 const localHost = typeof window !== 'undefined' && /^(?:localhost|127\.0\.0\.1|::1|172\.22\.50\.\d+)$/.test(window.location.hostname);
 const localServer = localHost && window.location.port !== '3001' ? `${window.location.protocol}//${window.location.hostname}:3001` : '';
@@ -11,6 +12,19 @@ const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } 
 const writeToken = (value) => { try { if (value) localStorage.setItem(TOKEN_KEY, value); else localStorage.removeItem(TOKEN_KEY); } catch {} };
 const readPendingCoinClaim = () => { try { const raw = localStorage.getItem(PENDING_COIN_CLAIM_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } };
 const writePendingCoinClaim = (value) => { try { if (value) localStorage.setItem(PENDING_COIN_CLAIM_KEY, JSON.stringify(value)); else localStorage.removeItem(PENDING_COIN_CLAIM_KEY); } catch {} };
+const readPendingPlaytimeClaims = () => {
+  try {
+    const raw = localStorage.getItem(PENDING_PLAYTIME_CLAIMS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((claim) => claim && claim.playerId && claim.runToken) : [];
+  } catch { return []; }
+};
+const writePendingPlaytimeClaims = (claims) => {
+  try {
+    if (claims?.length) localStorage.setItem(PENDING_PLAYTIME_CLAIMS_KEY, JSON.stringify(claims.slice(-50)));
+    else localStorage.removeItem(PENDING_PLAYTIME_CLAIMS_KEY);
+  } catch {}
+};
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const formatTime = (seconds) => `${String(Math.floor(Math.max(0, Number(seconds) || 0) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, Number(seconds) || 0) % 60)).padStart(2, '0')}`;
 const characterName = (value) => String(value ?? '').toUpperCase() === 'O DIRETOR' ? 'ALEJANDRO' : String(value ?? '').toUpperCase();
@@ -27,6 +41,7 @@ function normalizePlayer(player = {}) {
   return {
     ...player,
     coins: Math.max(0, Math.floor(Number(player.coins) || 0)),
+    totalPlaytimeSeconds: Math.max(0, Math.floor(Number(player.totalPlaytimeSeconds) || 0)),
     unlocked_items: Array.isArray(player.unlocked_items) ? player.unlocked_items : [...DEFAULT_UNLOCKED_ITEMS],
     profiles: player.profiles && typeof player.profiles === 'object' ? player.profiles : { ...PROFILE_DEFAULTS },
   };
@@ -48,7 +63,11 @@ export const NetworkProfile = {
   get unlockedItems() { return this.player?.unlocked_items || [...DEFAULT_UNLOCKED_ITEMS]; },
   get profile1() { return this.player?.profiles?.profile1 || { ...PROFILE_DEFAULTS.profile1 }; },
   authHeaders() { return this.token ? { Authorization: `Bearer ${this.token}` } : {}; },
-  _setPlayer(player) { this.player = normalizePlayer(player); this.online = true; return this.player; },
+  _setPlayer(player) {
+    const next = normalizePlayer(player);
+    if (this.player?.id === next.id) next.totalPlaytimeSeconds = Math.max(this.totalPlaytimeSeconds, next.totalPlaytimeSeconds);
+    this.player = next; this.online = true; return this.player;
+  },
   async refreshPlayer() {
     if (!this.token) return false;
     try {
@@ -63,6 +82,7 @@ export const NetworkProfile = {
     this.token = readToken();
     if (!this.token) return false;
     if (!(await this.refreshPlayer())) { this.logout(); return false; }
+    await this.flushPendingPlaytimeClaims();
     await this.flushPendingCoinClaim();
     await this.loadRanking();
     await this.loadPlaytimeRanking();
@@ -76,7 +96,7 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl(`/api/auth/${mode}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUsername, password }) });
       const { value } = await parseResponse(response);
       if (!response.ok) return { ok: false, message: value.message || 'Não foi possível autenticar.' };
-      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingCoinClaim(); await this.loadRanking(); await this.loadPlaytimeRanking(); return { ...value, player: this.player };
+      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingPlaytimeClaims(); await this.flushPendingCoinClaim(); await this.loadRanking(); await this.loadPlaytimeRanking(); return { ...value, player: this.player };
     } catch { return { ok: false, message: 'Servidor indisponível. Tente novamente em instantes.' }; }
   },
   logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.playtimeRanking = []; this.runToken = ''; writeToken(''); },
@@ -90,6 +110,7 @@ export const NetworkProfile = {
   },
   async startRun() {
     if (!this.authenticated && !(await this.restoreSession())) return { ok: false, skipped: true };
+    await this.flushPendingPlaytimeClaims();
     await this.flushPendingCoinClaim();
     await this.refreshPlayer();
     this.runToken = '';
@@ -129,6 +150,37 @@ export const NetworkProfile = {
     if (!result.ok && result.retryable === false) writePendingCoinClaim(pending);
     this.runToken = previousRunToken;
     return result;
+  },
+  async _submitPlaytimeClaim(claim) {
+    if (!this.authenticated || claim.playerId !== this.player?.id) return { ok: false, skipped: true };
+    try {
+      const response = await fetch(apiUrl('/api/playtime/claim'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
+        body: JSON.stringify({ runToken: claim.runToken, elapsedSeconds: claim.elapsedSeconds }),
+      });
+      const { value } = await parseResponse(response);
+      if (!response.ok) return { ok: false, retryable: response.status >= 500, message: value.message || 'O tempo desta run não foi sincronizado.' };
+      if (value.player) this._setPlayer(value.player);
+      writePendingPlaytimeClaims(readPendingPlaytimeClaims().filter((pending) => pending.runToken !== claim.runToken));
+      return { ...value, ok: true };
+    } catch { return { ok: false, skipped: true }; }
+  },
+  async claimRunPlaytime({ elapsedSeconds }) {
+    if (!this.authenticated || !this.runToken) return { ok: false, skipped: true };
+    const claim = {
+      playerId: this.player?.id || '', runToken: this.runToken,
+      elapsedSeconds: Math.min(21600, Math.max(0, Math.floor(Number(elapsedSeconds) || 0))),
+    };
+    const pending = readPendingPlaytimeClaims().filter((item) => item.runToken !== claim.runToken);
+    pending.push(claim); writePendingPlaytimeClaims(pending);
+    return this._submitPlaytimeClaim(claim);
+  },
+  async flushPendingPlaytimeClaims() {
+    if (!this.authenticated) return { ok: true, skipped: true };
+    for (const claim of readPendingPlaytimeClaims()) {
+      if (claim.playerId === this.player?.id) await this._submitPlaytimeClaim(claim);
+    }
+    return { ok: true };
   },
   async buyItem(itemId) {
     if (!this.authenticated) return { ok: false, message: 'Faça login para comprar na loja.' };
