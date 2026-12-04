@@ -38,7 +38,7 @@ function currentPassiveStats(id, player) {
 
 function ultimateDescription(core) {
   const special = core.special || {};
-  if (special.ultimateType === 'b12Forget') return `A Caneta do Esquecimento ricocheteia entre inimigos, causa dano moderado e aplica stun por ${special.b12StunSeconds || 2.5}s. A cabeça cresce enquanto a barra carrega.`;
+  if (special.ultimateType === 'b12Forget') return `Exibe a Caneta no centro, paralisa os inimigos por ${special.b12StunSeconds || 3}s, concede ${Math.round(((special.b12SpeedMult || 1) - 1) * 100)}% de velocidade e regenera ${special.b12Heal || 50} HP gradualmente. A cabeça cresce enquanto a barra carrega.`;
   if (special.ultimateType === 'insulinSpike') return `Cura ${pct(special.insulinHealRatio)} da vida actual, limitada ao HP máximo, e concede ${pct((special.insulinSpeedMult || 1) - 1)} de velocidade durante ${special.ultimateDuration}s.`;
   if (special.ultimateType === 'c4Area') return `Posiciona ${special.c4Count} cargas de C4; cada uma detona após ${special.c4Delay}s numa área de ${special.c4Radius}px e causa até ${special.c4Damage} de dano.`;
   if (special.ultimateType === 'superNoiajin') return `Activa a transformação durante ${special.ultimateDuration}s, com ${pct((special.superSpeedMult || 1) - 1)} de velocidade e ${pct((special.superFireRateMult || 1) - 1)} de cadência.`;
