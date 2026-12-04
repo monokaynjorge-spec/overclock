@@ -241,7 +241,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (kind === 'admin-online') {
-      const cutoff = new Date(Date.now() - 45_000).toISOString();
+      const cutoff = new Date(Date.now() - 60_000).toISOString();
       const { data, error } = await supabase.from('admin_live_sessions')
         .select('player_id, session_id, player_name, client_ip, game_state, scenario, wave, level, kills, score, elapsed_seconds, last_seen_at')
         .gte('last_seen_at', cutoff).order('last_seen_at', { ascending: false }).limit(200);
