@@ -163,6 +163,16 @@ export class Projectile {
       const dw = ratio >= 1 ? maxW : maxH * ratio;
       const dh = ratio >= 1 ? maxW / ratio : maxH;
       ctx.drawImage(this.sprite, -dw / 2, -dh / 2, dw, dh);
+    } else if (this.style === 'vitaminB12' && this.sprite?.complete && this.sprite.naturalWidth) {
+      const ratio = this.sprite.naturalWidth / this.sprite.naturalHeight, dw = ratio >= 1 ? 34 : 24 * ratio, dh = ratio >= 1 ? 34 / ratio : 24;
+      ctx.drawImage(this.sprite, -dw / 2, -dh / 2, dw, dh);
+    } else if (this.style === 'vitaminB12') {
+      ctx.fillStyle = '#34134e'; ctx.fillRect(-13, -6, 27, 13);
+      ctx.fillStyle = '#f4d7ff'; ctx.fillRect(-11, -4, 23, 9);
+      ctx.fillStyle = '#c65aff'; ctx.fillRect(-2, -4, 14, 9);
+      ctx.fillStyle = '#8b37c7'; ctx.fillRect(8, -4, 5, 9);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-9, -3, 6, 3);
+      ctx.fillStyle = '#f3bdff'; ctx.fillRect(0, -2, 4, 5);
     } else if (this.style === 'akBullet') {
       ctx.fillStyle = '#ffe9a1'; ctx.fillRect(-10, -1, 13, 2);
       ctx.fillStyle = '#f0a62f'; ctx.fillRect(3, -2, 7, 4);

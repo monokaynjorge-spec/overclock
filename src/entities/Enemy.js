@@ -19,9 +19,9 @@ export class Enemy {
     // A pressão sobe a cada boss, mas o contato tem teto para evitar hitkill absurdo.
     if (def.boss) this.damage = Math.min(58, this.damage);
     this.knockbackResistance = Math.min(0.96, (sc.knockbackResistance || 0) + (def.boss ? 0.1 : 0) + (def.elite ? 0.08 : 0) + (def.heavy ? 0.04 : 0));
-    this.flash = 0; this.phase = Math.random() * TAU; this.rot = Math.random() * TAU;
+    this.flash = 0; this.stunnedT = 0; this.phase = Math.random() * TAU; this.rot = Math.random() * TAU;
     this.bossAttack = null; this.bossAttackIndex = 0;
-    this.bossAttackCooldown = def.boss ? Math.max(0.62, 1.35 - (bossTier - 1) * 0.12) : 0;
+    this.bossAttackCooldown = def.boss ? Math.max(0.95, 1.55 - bossTier * 0.1) : 0;
     this.bossProjectiles = []; this.bossHazard = null; this.bossMinion = false;
     this.rangedCooldown = def.ranged ? Math.random() * (def.ranged.cooldown * 0.65) + 0.7 : 0;
     this.rangedTelegraph = null; this.rangedShotCount = 0;
@@ -31,10 +31,10 @@ export class Enemy {
 
   _beginBossAttack(world) {
     const tier = this.def.bossTier || 1;
-    const attacks = tier === 1 ? ['charge', 'slam'] : tier === 2 ? ['charge', 'burst', 'slam'] : ['charge', 'burst', 'slam', 'summon'];
+    const attacks = tier === 1 ? ['charge', 'slam'] : tier === 2 ? ['charge', 'burst', 'slam', 'summon'] : tier === 3 ? ['charge', 'burst', 'slam', 'summon', 'lance'] : ['charge', 'burst', 'slam', 'summon', 'lance', 'nova'];
     const type = attacks[this.bossAttackIndex++ % attacks.length], player = world.player;
     const pressure = Math.min(0.24, Math.max(0, tier - 1) * 0.035);
-    const telegraph = type === 'burst' ? Math.max(0.44, 0.66 - pressure) : type === 'summon' ? Math.max(0.54, 0.78 - pressure) : Math.max(0.5, 0.74 - pressure);
+    const telegraph = type === 'burst' || type === 'lance' || type === 'nova' ? Math.max(0.48, 0.68 - pressure) : type === 'summon' ? Math.max(0.56, 0.78 - pressure) : Math.max(0.54, 0.74 - pressure);
     this.bossAttack = { type, phase: 'telegraph', timer: telegraph, targetX: player.x, targetY: player.y, dx: 0, dy: 0 };
     world.audio?.bossTelegraph?.();
   }
@@ -47,16 +47,29 @@ export class Enemy {
     } else if (attack.type === 'burst') {
       const count = Math.min(26, 10 + tier * 3), offset = world.time * 0.7;
       for (let i = 0; i < count; i++) {
-        const angle = offset + i * TAU / count, speed = 270 + Math.min(130, tier * 9);
-        this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 10 + Math.min(4, tier * 0.3), damage: this.damage * 0.48, age: 0, active: true });
+        const angle = offset + i * TAU / count, speed = 330 + Math.min(170, tier * 14);
+        this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 10 + Math.min(4, tier * 0.3), damage: (world.player?.maxHp || 100) * 0.35, age: 0, active: true });
       }
-      attack.phase = 'recover'; attack.timer = 0.34;
+      attack.phase = 'recover'; attack.timer = 0.3;
     } else if (attack.type === 'slam') {
-      this.bossHazard = { x: attack.targetX, y: attack.targetY, radius: 152 + Math.min(72, tier * 5), timer: 0.56, damage: this.damage * 0.72, resolved: false, fade: 0.3 };
+      this.bossHazard = { x: attack.targetX, y: attack.targetY, radius: 152 + Math.min(72, tier * 5), timer: 0.56, damage: (world.player?.maxHp || 100) * 0.45, resolved: false, fade: 0.3 };
+      attack.phase = 'recover'; attack.timer = 0.3;
+    } else if (attack.type === 'lance') {
+      const angle = Math.atan2(attack.targetY - this.y, attack.targetX - this.x), speed = 470 + Math.min(90, tier * 10);
+      for (let i = -2; i <= 2; i++) { const a = angle + i * 0.11; this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 12, damage: (world.player?.maxHp || 100) * 0.35, age: 0, active: true }); }
       attack.phase = 'recover'; attack.timer = 0.34;
-    } else {
-      world.spawnBossMinions?.(this, Math.min(4, 2 + Math.floor(tier / 3)));
+    } else if (attack.type === 'nova') {
+      const count = 20, safe = Math.atan2(attack.targetY - this.y, attack.targetX - this.x), offset = world.time * 0.3;
+      for (let i = 0; i < count; i++) {
+        const angle = offset + i * TAU / count, gap = Math.atan2(Math.sin(angle - safe), Math.cos(angle - safe));
+        if (Math.abs(gap) < 0.48) continue;
+        const speed = 395 + Math.min(90, tier * 8);
+        this.bossProjectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 11, damage: (world.player?.maxHp || 100) * 0.35, age: 0, active: true });
+      }
       attack.phase = 'recover'; attack.timer = 0.38;
+    } else {
+      world.spawnBossMinions?.(this, Math.min(8, 3 + Math.floor(tier / 2)), tier);
+      attack.phase = 'recover'; attack.timer = 0.36;
     }
   }
 
@@ -124,7 +137,7 @@ export class Enemy {
         else {
           this.bossAttack = null;
           // Cooldown menor em cada bloco de 10 waves, com piso para manter leitura.
-          this.bossAttackCooldown = Math.max(1.05, 2.05 - (this.def.bossTier || 1) * 0.15);
+          this.bossAttackCooldown = Math.max(0.9, 1.48 - (this.def.bossTier || 1) * 0.08);
         }
       }
     }
@@ -164,9 +177,20 @@ export class Enemy {
         ctx.beginPath(); ctx.arc(0, 0, this.r * (1.55 + pulse * 0.15), 0, TAU); ctx.stroke();
         const count = Math.min(26, 10 + (this.def.bossTier || 1) * 3); ctx.setLineDash([]);
         for (let i = 0; i < count; i++) { const a = i * TAU / count + world.time * 0.7; ctx.beginPath(); ctx.moveTo(Math.cos(a) * this.r, Math.sin(a) * this.r); ctx.lineTo(Math.cos(a) * (this.r + 78), Math.sin(a) * (this.r + 78)); ctx.stroke(); }
-      } else {
+      } else if (attack.type === 'summon') {
         ctx.beginPath(); ctx.arc(0, 0, this.r * (1.8 + pulse * 0.12), 0, TAU); ctx.stroke();
         ctx.setLineDash([]); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + Math.PI / 4; ctx.beginPath(); ctx.arc(Math.cos(a) * this.r * 2.15, Math.sin(a) * this.r * 2.15, 11, 0, TAU); ctx.fill(); }
+      } else if (attack.type === 'lance') {
+        const dx = attack.targetX - this.x, dy = attack.targetY - this.y, distance = Math.hypot(dx, dy) || 1, nx = -dy / distance, ny = dx / distance;
+        ctx.strokeStyle = '#ffbb55'; ctx.lineWidth = 12; ctx.globalAlpha = 0.32 + pulse * 0.2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dx / distance * Math.min(distance + 260, 760), dy / distance * Math.min(distance + 260, 760)); ctx.stroke();
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 3; ctx.setLineDash([]);
+        for (const side of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dx / distance * 520 + nx * side * 66, dy / distance * 520 + ny * side * 66); ctx.stroke(); }
+      } else if (attack.type === 'nova') {
+        const safe = Math.atan2(attack.targetY - this.y, attack.targetX - this.x), radius = this.r * (1.85 + pulse * 0.12);
+        ctx.strokeStyle = '#8cecff'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineWidth = 9; ctx.globalAlpha = 0.9; ctx.strokeStyle = '#65eaff';
+        ctx.beginPath(); ctx.arc(0, 0, radius, safe - 0.52, safe + 0.52); ctx.stroke();
       }
     }
     ctx.setLineDash([]);
@@ -180,6 +204,10 @@ export class Enemy {
   }
 
   update(dt, world) {
+    if (this.stunnedT > 0) {
+      this.stunnedT = Math.max(0, this.stunnedT - dt); this.vx = this.vy = this.kx = this.ky = 0;
+      return;
+    }
     const p = world.player, def = this.def;
     let dx = p.x - this.x, dy = p.y - this.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -284,6 +312,13 @@ export class Enemy {
   draw(ctx, world) {
     const def = this.def, r = this.r;
     ctx.save(); ctx.translate(this.x, this.y);
+    if (this.stunnedT > 0) {
+      const pulse = 0.75 + 0.25 * Math.sin(world.time * 18);
+      ctx.strokeStyle = '#e6a7ff'; ctx.globalAlpha = pulse; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, this.r + 8, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#f4d7ff'; for (let i = 0; i < 3; i++) { const x = (i - 1) * 9; ctx.fillRect(x - 2, -this.r - 18 - (i % 2) * 3, 4, 4); }
+      ctx.globalAlpha = 1;
+    }
     ctx.globalAlpha = this.phaseT > 0 ? 0.48 : 1;
     if (def.ranged && !def.boss) this._drawRangedTelegraph(ctx, world);
     if (def.boss) {

@@ -41,6 +41,27 @@ function drawKiAura(ctx, time, r) {
   ctx.restore();
 }
 
+function drawBe12Fallback(ctx, size, headScale) {
+  const unit = size / 256;
+  ctx.save(); ctx.scale(unit, unit); ctx.imageSmoothingEnabled = false;
+  // Corpo com silhueta e contorno em blocos, mantendo o enquadramento 128×256.
+  ctx.fillStyle = '#111827'; ctx.fillRect(-30, -28, 60, 88);
+  ctx.fillStyle = '#f1f5f9'; ctx.fillRect(-25, -24, 50, 80);
+  ctx.fillStyle = '#d8e2ec'; ctx.fillRect(-25, 4, 10, 42); ctx.fillRect(15, 4, 10, 42);
+  ctx.fillStyle = '#7b43a7'; ctx.fillRect(-13, -20, 26, 51); ctx.fillRect(-21, 30, 42, 7);
+  ctx.fillStyle = '#e7b8a1'; ctx.fillRect(-11, 26, 22, 14);
+  ctx.fillStyle = '#22283b'; ctx.fillRect(-25, 53, 20, 34); ctx.fillRect(5, 53, 20, 34);
+  ctx.fillStyle = '#4c5263'; ctx.fillRect(-28, 82, 24, 8); ctx.fillRect(4, 82, 24, 8);
+  // A escala é ancorada no pescoço para o crescimento acompanhar a carga de 0 a 100%.
+  ctx.save(); ctx.translate(0, -39); ctx.scale(headScale, headScale);
+  ctx.fillStyle = '#151826'; ctx.fillRect(-22, -56, 44, 14); ctx.fillRect(-27, -46, 10, 25); ctx.fillRect(17, -48, 10, 24); ctx.fillRect(-20, -27, 9, 8);
+  ctx.fillStyle = '#e6b49e'; ctx.fillRect(-18, -44, 36, 38); ctx.fillRect(-22, -37, 5, 15); ctx.fillRect(17, -37, 5, 15);
+  ctx.fillStyle = '#242638'; ctx.fillRect(-17, -49, 34, 8); ctx.fillRect(-22, -43, 9, 11); ctx.fillRect(13, -43, 9, 10);
+  ctx.fillStyle = '#31233a'; ctx.fillRect(-11, -31, 5, 3); ctx.fillRect(6, -31, 5, 3); ctx.fillRect(-5, -15, 10, 3);
+  ctx.fillStyle = '#fff0d8'; ctx.fillRect(-9, -31, 3, 3); ctx.fillRect(8, -31, 3, 3);
+  ctx.restore(); ctx.restore();
+}
+
 export const xpNeeded = (level) => Math.floor(10 + level * 4 + level * level * 0.36);
 
 export class Player {
@@ -65,13 +86,15 @@ export class Player {
     this.critBase = core.critBase; this.critMult = core.critMult; this.dashCdMult = 1; this.regenRate = 0;
     this.invuln = 0; this.dead = false;
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
-    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
+    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.b12PenT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
     this.akFlashT = 0; this.akRecoilT = 0;
     this.busHitCooldowns = new Map(); this.berserkHitCooldowns = new Map();
     this._berserkTarget = null; this._berserkTargetT = 0; this.stumbleT = 0;
     this.tileThrowT = 0;
     this.weaponSprite = null;
+    this.b12PenSprite = null;
+    if (core.id === 'be12' && typeof Image !== 'undefined') { this.b12PenSprite = new Image(); this.b12PenSprite.src = '/assets/weapons/caneta-esquecimento-b12.png'; }
     if (core.startWeapon && WEAPONS[core.startWeapon]?.sprite && typeof Image !== 'undefined') { this.weaponSprite = new Image(); this.weaponSprite.src = WEAPONS[core.startWeapon].sprite; }
     this.stumbleDX = 1; this.stumbleDY = 0;
     this.xp = 0; this.level = 1;
@@ -203,6 +226,16 @@ export class Player {
     if (this.ult < 1 || this.activeUltimateT > 0 || this.mentalT > 0 || this.busT > 0 || this.superNoiajinT > 0) return false;
     this.ult = 0;
     const type = this.core.special?.ultimateType;
+    if (type === 'b12Forget') {
+      this.b12PenT = 0.95; this.beginUltimate(this.core.special?.ultimateDuration || 0.8);
+      world.b12FlashT = 0.24;
+      world.b12Chain = { current: null, hit: new Set(), jumps: 6, timer: 0, x: this.x, y: this.y };
+      world.particles.text(this.x, this.y - this.r * 3.05, this.core.special?.ultimateText || 'CANETA DO ESQUECIMENTO', '#f4d7ff', 21);
+      world.particles.burst(this.x, this.y, '#df72ff', 38, 540, 0.62, 3.1);
+      world.particles.ring(this.x, this.y, '#f3c2ff', this.r * 9, 0.34, 6);
+      world.camera.shake(0.42); world.audio?.shoot?.();
+      return true;
+    }
     if (type === 'insulinSpike') {
       this.diabeticT = this.core.special?.ultimateDuration || 5.5;
       this.insulinSyringeT = 0.9;
@@ -294,6 +327,7 @@ export class Player {
     if (this.superNoiajinT > 0) this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
     if (this.diabeticT > 0) this.diabeticT = Math.max(0, this.diabeticT - dt);
     if (this.insulinSyringeT > 0) this.insulinSyringeT = Math.max(0, this.insulinSyringeT - dt);
+    if (this.b12PenT > 0) this.b12PenT = Math.max(0, this.b12PenT - dt);
     if (this.busFlashT > 0) this.busFlashT = Math.max(0, this.busFlashT - dt);
     if (this.busT > 0) {
       input.consume('dash');
@@ -542,6 +576,18 @@ export class Player {
       ctx.fillStyle = '#dce8eb'; ctx.fillRect(-8, -17, 16, 4); ctx.fillRect(-2, 14, 4, 8); ctx.fillStyle = '#a9c3cc'; ctx.fillRect(-1, 19, 2, 6);
       ctx.restore();
     }
+    if (this.b12PenT > 0) {
+      const progress = 1 - this.b12PenT / 0.95;
+      ctx.save(); ctx.translate(r * (1.65 - progress * 0.5), -r * (0.78 - progress * 0.16)); ctx.rotate(-0.62 + progress * 0.72);
+      if (this.b12PenSprite?.complete && this.b12PenSprite.naturalWidth) {
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(this.b12PenSprite, -8, -29, 16, 58);
+      } else {
+        ctx.fillStyle = '#111827'; ctx.fillRect(-6, -19, 12, 39); ctx.fillStyle = '#e6e9ef'; ctx.fillRect(-4, -16, 8, 31);
+        ctx.fillStyle = '#e83f6f'; ctx.fillRect(-5, -22, 10, 8); ctx.fillStyle = '#ffadc2'; ctx.fillRect(-3, -20, 6, 3);
+        ctx.fillStyle = '#a9c4ce'; ctx.fillRect(-8, -20, 16, 4); ctx.fillRect(-2, 20, 4, 6); ctx.fillStyle = '#e7faff'; ctx.fillRect(-1, 26, 2, 5);
+      }
+      ctx.restore();
+    }
     if (this.diabeticT > 0) {
       const glow = 0.22 + 0.14 * Math.sin(time * 12);
       ctx.globalAlpha = glow; ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.arc(0, 0, r * 1.72 + Math.sin(time * 12) * 4, 0, TAU); ctx.fill();
@@ -554,6 +600,22 @@ export class Player {
       : this.sprite;
     const spriteWidth = displaySprite?.naturalWidth || displaySprite?.width || 0;
     const spriteHeight = displaySprite?.naturalHeight || displaySprite?.height || 0;
+    if (this.core.id === 'be12') {
+      const size = r * PLAYER_RENDER_SCALE, headScale = 1 + Math.max(0, Math.min(1, this.ult)) * 0.55;
+      ctx.save(); ctx.globalAlpha = base; ctx.imageSmoothingEnabled = false;
+      ctx.translate(0, -this.walkBounce); ctx.rotate(this.runLean);
+      ctx.scale(this.moveDir * (this.core.defaultFacing || 1) * this.scaleX, this.scaleY);
+      if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
+        const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
+        const bodyY = spriteHeight * 0.4, bodyH = spriteHeight - bodyY, headH = spriteHeight * 0.46;
+        ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * 0.4, dw, dh * 0.6);
+        const scaledHeadH = dh * 0.46 * headScale, neckY = -dh / 2 + dh * 0.46;
+        ctx.drawImage(displaySprite, 0, 0, spriteWidth, headH, -dw * headScale / 2, neckY - scaledHeadH, dw * headScale, scaledHeadH);
+      } else drawBe12Fallback(ctx, size, headScale);
+      ctx.restore();
+      if (this.oc > 0) { ctx.strokeStyle = '#ffb300'; ctx.globalAlpha = base * 0.75; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, size * 0.48, 0, TAU); ctx.stroke(); }
+      ctx.restore(); return;
+    }
     if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && (displaySprite.complete !== false)) {
       const size = r * PLAYER_RENDER_SCALE;
       ctx.globalAlpha = base; ctx.imageSmoothingEnabled = false;
