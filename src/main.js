@@ -182,7 +182,7 @@ async function startRun(requestedSelection = null) {
     world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
     world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
     world.hurtT = 0; world.pulseT = 0; world.directorWave = null; world.dragQueenMode = false; world.damageByWeapon = {};
-    world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.b12Chain = null; world.b12FlashT = 0; world.bgGrid.reset();
+    world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.b12FlashT = 0; world.bgGrid.reset();
     const p = new Player(core, { composedSprite });
     p.x = ARENA.w / 2; p.y = ARENA.h / 2;
     world.player = p;
@@ -695,24 +695,6 @@ function damageEnemy(e, base, weaponId, nx, ny, knock, hitInfo = {}) {
 
 function updateB12Ultimate(dt) {
   world.b12FlashT = Math.max(0, (world.b12FlashT || 0) - dt);
-  const chain = world.b12Chain;
-  if (!chain) return;
-  chain.timer -= dt;
-  if (chain.timer > 0) return;
-  const origin = chain.current || { x: chain.x, y: chain.y };
-  let target = null, bestSq = (chain.current ? 330 : 720) ** 2;
-  for (const enemy of world.enemies) {
-    if (!enemy.alive || chain.hit.has(enemy)) continue;
-    const dx = enemy.x - origin.x, dy = enemy.y - origin.y, distanceSq = dx * dx + dy * dy;
-    if (distanceSq < bestSq) { target = enemy; bestSq = distanceSq; }
-  }
-  if (!target || chain.jumps <= 0) { world.b12Chain = null; return; }
-  const dx = target.x - origin.x, dy = target.y - origin.y, distance = Math.hypot(dx, dy) || 1;
-  chain.hit.add(target); chain.jumps--; chain.current = target; chain.timer = 0.1;
-  target.stunnedT = Math.max(target.stunnedT || 0, world.player?.core.special?.b12StunSeconds || 2.5);
-  damageEnemy(target, 30 * Math.pow(0.91, chain.hit.size - 1), 'vitamina_b12', dx / distance, dy / distance, 48, { b12Ultimate: true });
-  world.chainArcs.push({ a: origin, b: target, life: 0.2, max: 0.2, color: '#e6a7ff' });
-  world.particles.burst(target.x, target.y, '#e6a7ff', 7, 200, 0.2, 1.8);
 }
 
 world.applyDamage = damageEnemy;
@@ -1100,7 +1082,16 @@ function render(real) {
   camera.end(ctx);
 
   if (world.b12FlashT > 0) {
-    ctx.globalAlpha = Math.min(0.24, world.b12FlashT * 0.9); ctx.fillStyle = '#fffaff'; ctx.fillRect(0, 0, camera.w, camera.h); ctx.globalAlpha = 1;
+    const flashAlpha = Math.max(0, Math.min(1, world.b12FlashT / (world.b12FlashDuration || 1)));
+    ctx.globalAlpha = flashAlpha; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, camera.w, camera.h); ctx.globalAlpha = 1;
+  }
+  if (p?.core.special?.ultimateType === 'b12Forget' && p.b12PenT > 0) {
+    const progress = 1 - p.b12PenT / 0.95;
+    ctx.save(); ctx.translate(camera.w / 2, camera.h / 2); ctx.rotate(-0.18 + progress * 0.36); ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = Math.min(1, p.b12PenT * 3);
+    if (p.b12PenSprite?.complete && p.b12PenSprite.naturalWidth) ctx.drawImage(p.b12PenSprite, -22, -78, 44, 156);
+    else { ctx.fillStyle = '#e6e9ef'; ctx.fillRect(-16, -58, 32, 116); ctx.fillStyle = '#e83f6f'; ctx.fillRect(-18, -67, 36, 18); ctx.fillStyle = '#a9c4ce'; ctx.fillRect(-22, -61, 44, 6); }
+    ctx.restore();
   }
   if (p) {
     if (p.oc > 0) vignette('rgba(255,179,0,1)', 0.22 * Math.min(1, p.oc));
@@ -1121,7 +1112,7 @@ function drawPlayerHpBar(ctx, p, real) {
   world.hpBarLastHp = p.hp;
   world.hpBarFlash = Math.max(0, world.hpBarFlash - real);
   const width = 48, height = 6, ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
-  const x = p.x - width / 2, y = p.y - p.visualExtent - 13;
+  const x = p.x - width / 2, y = p.y - (p.core?.id === 'be12' ? p.b12RenderExtent : p.visualExtent) - 13;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = 'rgba(2,5,12,.94)'; ctx.fillRect(x - 2, y - 12, width + 4, height + 15);
