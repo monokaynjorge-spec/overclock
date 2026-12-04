@@ -46,6 +46,7 @@ const music = new MusicPlayer(audio, save);
 const world = {
   arena: ARENA, time: 0, tick: 0, kills: 0, pending: 0, spawnT: 1, hurtT: 0, pulseT: 0, directorWave: null, dragQueenMode: false, c4Charges: [], c4Explosions: [],
   wave: 1, waveSpawned: 0, waveQuota: waveQuota(1), waveKills: 0, runComplete: false, runFinalized: false, runCoins: 0, startingRun: false, lastRunSelection: null, unlockedPart: 1, bossesSpawned: new Set(), bossesDefeated: new Set(), activeBossLevel: null, healDrops: 0, maxHealDrops: 3,
+  score: 0, scoreTimeSecond: 0, hpBarLastHp: null, hpBarFlash: 0,
   enemies: [], enemyPool: [], player: null, damageByWeapon: {}, fatalErrors: [], routerPulses: [], thermalPuddles: [], chainArcs: [], enemyProjectiles: [],
   camera, audio, save,
   spatial: new SpatialGrid(96),
@@ -56,6 +57,10 @@ const world = {
   office: new OfficeMap(ARENA.w, ARENA.h),
   loop: null,
 };
+
+function addScore(points) {
+  world.score = Math.max(0, Math.floor(Number(world.score) || 0) + Math.max(0, Math.floor(Number(points) || 0)));
+}
 
 function averagePlayerLevel() {
   const players = Array.isArray(world.players) && world.players.length ? world.players : [world.player];
@@ -147,11 +152,12 @@ async function startRun(requestedSelection = null) {
     world.coinRunEnabled = runAuth.ok;
     document.getElementById('coin-counter')?.classList.toggle('hidden', !world.coinRunEnabled);
     const accountBadge = document.getElementById('account-badge');
-    if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}`;
+    if (accountBadge) accountBadge.innerHTML = `👤 ${NetworkProfile.username}${NetworkProfile.isBetaTester ? ' · BETA' : ''}`;
     for (const e of world.enemies) world.enemyPool.push(e);
     world.enemies.length = 0;
     input.setControlMode(save.data.settings.controlMode);
     world.time = 0; world.tick = 0; world.kills = 0; world.pending = 0; world.spawnT = 1; world.runCoins = 0;
+    world.score = 0; world.scoreTimeSecond = 0; world.hpBarLastHp = null; world.hpBarFlash = 0;
     world.wave = 1; world.waveSpawned = 0; world.waveQuota = waveQuota(1); world.waveKills = 0; world.runComplete = false; world.unlockedPart = 1;
     world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
     world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
@@ -200,7 +206,7 @@ function finalizeRun(reason) {
   st.runs++; st.totalKills += world.kills;
   st.bestTime = Math.max(st.bestTime, t); st.bestLevel = Math.max(st.bestLevel, p.level); st.bestWave = Math.max(st.bestWave || 0, world.wave); st.bestKills = Math.max(st.bestKills, world.kills);
   save.save();
-  const score = Math.max(0, Math.floor(world.kills * 100 + t * 10 + p.level * 250 + world.wave * 250));
+  const score = Math.max(0, Math.floor(world.score));
   const result = { time: t, level: p.level, wave: world.wave, scenario: world.office.scenario?.name || '', kills: world.kills, coins: world.runCoins, score, character: String(p.core.name || '').toUpperCase(), best: st.bestTime, record, reason, gameOverLine: p.core.gameOverLines?.[Math.floor(Math.random() * (p.core.gameOverLines?.length || 1))] || '', submitted: false };
   world.lastRunResult = result;
   const submission = NetworkProfile.submitScore(result).then((out) => { if (out.ok) result.submitted = true; return out; }).catch(() => ({ ok: false }));
@@ -267,6 +273,7 @@ world.onOverclock = (p) => {
   world.particles.ring(p.x, p.y, '#ffb300', 280, 0.55, 5);
   world.particles.burst(p.x, p.y, '#ffb300', 28, 440, 0.5, 2.5);
   world.bgGrid.impulse(p.x, p.y, 340, 22);
+  addScore(100 * Math.min(10, Math.max(1, Math.floor(Number(p.combo) || 1))));
   hud.toast(`OVERCLOCK x${p.combo}`);
 };
 
@@ -274,7 +281,7 @@ world.giveXp = (v) => {
   const p = world.player;
   p.xp += v;
   while (p.xp >= xpNeeded(p.level)) {
-    p.xp -= xpNeeded(p.level); p.level++; world.pending++;
+    p.xp -= xpNeeded(p.level); p.level++; world.pending++; addScore(250);
   }
 };
 
@@ -445,6 +452,7 @@ function spawnBoss(level) {
 
 function beginWave(nextWave) {
   world.wave = nextWave;
+  if (nextWave > 1) addScore(250);
   world.office.setWave(nextWave);
   world.waveSpawned = 0;
   world.waveKills = 0;
@@ -550,8 +558,10 @@ function drawFatalErrors(ctx, cam) {
 function killEnemy(e, hitInfo = {}) {
   e.alive = false; world.kills++;
   world.waveKills++;
+  addScore(100);
   if ((hitInfo.projectile || hitInfo.chain) && stackOverflowActive()) spawnFatalErrors(e.x, e.y);
   if (e.def.boss) {
+    addScore(1500 + Math.max(1, Math.floor(Number(e.def.bossLevel) || world.wave)) * 100);
     for (const add of world.enemies) {
       if (add.alive && add.bossMinion) { add.alive = false; world.particles.burst(add.x, add.y, add.def.color, 6, 180, 0.24, 1.6); }
     }
@@ -884,6 +894,8 @@ function openLevelUp() {
 function simulate(dt) {
   const p = world.player;
   world.time += dt; world.tick++;
+  const scoredSeconds = Math.floor(world.time);
+  if (scoredSeconds > world.scoreTimeSecond) { addScore((scoredSeconds - world.scoreTimeSecond) * 10); world.scoreTimeSecond = scoredSeconds; }
 
   world.spatial.clear();
   for (const e of world.enemies) if (e.alive) world.spatial.insert(e);
@@ -1028,6 +1040,7 @@ function render(real) {
     for (const e of world.enemies) if (e.alive && camera.inView(e.x, e.y, e.def.boss ? e.r * 1.5 : 40)) e.draw(ctx, world);
     drawFatalErrors(ctx, camera);
     p.draw(ctx, world.time);
+    drawPlayerHpBar(ctx, p, real);
   }
   world.particles.draw(ctx, camera);
   camera.end(ctx);
@@ -1044,6 +1057,25 @@ function render(real) {
     }
     hud.update(world, world.loop.fps);
   }
+}
+
+function drawPlayerHpBar(ctx, p, real) {
+  if (world.hpBarLastHp !== null && p.hp < world.hpBarLastHp) world.hpBarFlash = 0.36;
+  world.hpBarLastHp = p.hp;
+  world.hpBarFlash = Math.max(0, world.hpBarFlash - real);
+  const width = 48, height = 6, ratio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
+  const x = p.x - width / 2, y = p.y - p.visualExtent - 13;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = 'rgba(2,5,12,.94)'; ctx.fillRect(x - 2, y - 12, width + 4, height + 15);
+  ctx.font = 'bold 8px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillStyle = world.hpBarFlash > 0 ? '#fff' : '#f4f8ff';
+  ctx.fillText(`${Math.max(0, Math.ceil(p.hp))}/${Math.max(1, Math.ceil(p.maxHp))}`, p.x, y - 1);
+  ctx.fillStyle = '#1b2632'; ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = world.hpBarFlash > 0 ? '#fff1f1' : ratio > 0.5 ? '#59ef9b' : ratio > 0.25 ? '#ffd34d' : '#ff4055';
+  ctx.fillRect(x + 1, y + 1, Math.max(0, (width - 2) * ratio), height - 2);
+  ctx.strokeStyle = world.hpBarFlash > 0 ? '#fff' : '#e8f4ff'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
+  ctx.restore();
 }
 
 // ---------- bootstrap ----------
