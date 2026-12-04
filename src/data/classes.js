@@ -95,6 +95,18 @@ export const PLAYABLE_CLASSES = {
     special: { ultimateType: 'stackOverflow', ultimateDuration: 8, ultimateText: 'STACK OVERFLOW', fatalErrorsPerKill: 4 },
     gameOverLines: ['O código compilou; a horda, não.', 'Fim do loop. Reinicie a run.'],
   },
+  be12: {
+    id: 'be12', name: 'BÊ12', color: '#bd64ff',
+    sprite: '/assets/characters/be12-pixel.png', iconImage: '/assets/weapons/vitamina-b12-pixel.png',
+    defaultFacing: 1, splash: '/assets/characters/be12-splash.png',
+    desc: 'Dispara cápsulas de vitamina B12; a cabeça cresce conforme a Ultimate carrega.',
+    role: 'Ricochete / Controle', weaponName: 'Projéteis de Vitamina B12',
+    hp: 112, speed: 250, dashCd: 1.0, dashTime: 0.17, dashSpeed: 980,
+    critBase: 0.055, critMult: 2.05, startWeapon: 'vitamina_b12',
+    ultimate: 'Caneta do Esquecimento',
+    special: { ultimateType: 'b12Forget', ultimateDuration: 0.8, ultimateText: 'CANETA DO ESQUECIMENTO', b12StunSeconds: 2.5 },
+    gameOverLines: ['A memória voltou depois da wave.', 'Bê12 precisa de uma pausa para lembrar.'],
+  },
 };
 
 // Conteúdo legado preservado para compatibilidade/assets, mas não exposto como jogável.

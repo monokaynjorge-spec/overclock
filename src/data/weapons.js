@@ -1,5 +1,16 @@
 // Cada nível é um conjunto completo de stats; "up" descreve o que muda ao chegar nele.
 export const WEAPONS = {
+  vitamina_b12: {
+    id: 'vitamina_b12', name: 'Vitamina B12', kind: 'linear', tag: 'Vitaminas', color: '#d86cff', iconImage: '/assets/weapons/vitamina-b12-pixel.png', sprite: '/assets/weapons/vitamina-b12-pixel.png', projectileStyle: 'vitaminB12',
+    desc: 'Dispara cápsulas de B12 em pixel art contra o inimigo mais próximo.',
+    levels: [
+      { damage: 13, cooldown: 0.48, count: 1, speed: 700, pierce: 0, spread: 0.02, range: 620, life: 0.92, projectileRadius: 7 },
+      { damage: 15, cooldown: 0.43, count: 1, speed: 730, pierce: 0, spread: 0.02, range: 640, life: 0.94, projectileRadius: 7, up: '+dano e velocidade' },
+      { damage: 16, cooldown: 0.42, count: 2, speed: 740, pierce: 0, spread: 0.06, range: 660, life: 0.96, projectileRadius: 7, up: '+1 cápsula' },
+      { damage: 19, cooldown: 0.38, count: 2, speed: 770, pierce: 1, spread: 0.06, range: 700, life: 1, projectileRadius: 7, up: 'Perfura 1 inimigo' },
+      { damage: 22, cooldown: 0.32, count: 3, speed: 800, pierce: 1, spread: 0.08, range: 740, life: 1.05, projectileRadius: 8, up: 'Rajada de B12' },
+    ],
+  },
   insulina: {
     id: 'insulina', name: 'Caneta de Insulina', kind: 'linear', tag: 'Glicemia', color: '#ff5c8a', iconImage: '/assets/weapons/insulina-pixel.png', projectileStyle: 'needle',
     desc: 'Agulhas de glicemia fiéis ao aplicador, rápidas e perfurantes.',

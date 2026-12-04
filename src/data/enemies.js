@@ -69,9 +69,9 @@ export function scaling(t, wave = 1, averageLevel = 1) {
   const earlyHp = 1 + Math.min(1.65, stage * 0.12);
   const earlyDmg = 1 + Math.min(0.62, stage * 0.045);
   const post15 = Math.max(0, stage - 14);
-  const post20 = Math.max(0, stage - 19);
+  const post20 = Math.max(0, stage - 18);
   return {
-    hp: (earlyHp + Math.min(0.25, time / 2400)) * Math.pow(1.055, post15) * Math.pow(1.035, post20) * levelHpDmg,
+    hp: (earlyHp + Math.min(0.25, time / 2400)) * Math.pow(1.055, post15) * Math.pow(1.015, post20) * levelHpDmg,
     // Dano cresce mais devagar que HP e tem teto para evitar hitkill nas waves longas.
     dmg: Math.min(2.35, (earlyDmg + Math.min(0.08, time / 7200)) * Math.pow(1.028, post15) * Math.pow(1.018, post20) * levelDmg),
     speed: Math.min(1.92, (1 + Math.min(0.38, stage * 0.026)) * Math.pow(1.018, post15) * Math.pow(1.026, post20) * levelSpeed),
