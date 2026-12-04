@@ -190,6 +190,7 @@ async function startRun(requestedSelection = null) {
     levelModal.hide();
     screens.hideAll(); hud.show(true); hud.resetCache();
     state = STATE.PLAYING;
+    sendPresenceHeartbeat();
     audio.resume(); xpAudio.resume(); void music.startForGameplay(); input.flush();
     world.loop.timeScale = 1; world.loop.hitstopT = 0; world.loop.slowT = 0;
   } finally { world.startingRun = false; }
@@ -204,17 +205,17 @@ function toMenu() {
     });
   }
   levelModal.hide();
-  state = STATE.MENU; world.player = null;
+  state = STATE.MENU; world.player = null; sendPresenceHeartbeat();
   for (const e of world.enemies) world.enemyPool.push(e);
   world.enemies.length = 0;
   world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset(); world.directorWave = null; world.dragQueenMode = false;
   hud.show(false); screens.showMenu(startRun);
 }
 
-function resume() { if (state === STATE.PAUSED) { state = STATE.PLAYING; screens.hideAll(); input.flush(); } }
+function resume() { if (state === STATE.PAUSED) { state = STATE.PLAYING; screens.hideAll(); input.flush(); sendPresenceHeartbeat(); } }
 function pauseGame() {
   if (state !== STATE.PLAYING) return;
-  state = STATE.PAUSED; screens.showPause(resume, toMenu, world.player);
+  state = STATE.PAUSED; screens.showPause(resume, toMenu, world.player); sendPresenceHeartbeat();
 }
 
 function finalizeRun(reason) {
@@ -1105,6 +1106,19 @@ function drawPlayerHpBar(ctx, p, real) {
 }
 
 // ---------- bootstrap ----------
+function sendPresenceHeartbeat() {
+  const player = world.player;
+  void NetworkProfile.sendHeartbeat({
+    state,
+    scenario: player ? (world.office.scenario?.name || '') : '',
+    wave: player ? world.wave : 0,
+    level: player ? player.level : 0,
+    kills: player ? world.kills : 0,
+    score: player ? world.score : 0,
+    elapsedSeconds: player ? Math.floor(world.time) : 0,
+  });
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (document.querySelector('.auth-screen:not(.hidden)')) {
@@ -1116,21 +1130,13 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('pointerdown', () => audio.resume());
 window.addEventListener('keydown', () => audio.resume());
-window.addEventListener('blur', () => pauseGame());
+window.addEventListener('blur', () => { pauseGame(); sendPresenceHeartbeat(); });
+window.addEventListener('focus', sendPresenceHeartbeat);
+window.addEventListener('pageshow', sendPresenceHeartbeat);
+document.addEventListener('visibilitychange', sendPresenceHeartbeat);
 
 world.loop = new GameLoop(update, render);
 screens.showMenu(startRun);
-setInterval(() => {
-  const player = world.player;
-  void NetworkProfile.sendHeartbeat({
-    state,
-    scenario: player ? (world.office.scenario?.name || '') : '',
-    wave: player ? world.wave : 0,
-    level: player ? player.level : 0,
-    kills: player ? world.kills : 0,
-    score: player ? world.score : 0,
-    elapsedSeconds: player ? Math.floor(world.time) : 0,
-  });
-}, 15000);
+setInterval(sendPresenceHeartbeat, 12000);
 world.loop.start();
 window.__rebundacia = { world, STATE, get state() { return state; } }; // depuração no console
