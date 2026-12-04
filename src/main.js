@@ -1085,14 +1085,6 @@ function render(real) {
     const flashAlpha = Math.max(0, Math.min(1, world.b12FlashT / (world.b12FlashDuration || 1)));
     ctx.globalAlpha = flashAlpha; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, camera.w, camera.h); ctx.globalAlpha = 1;
   }
-  if (p?.core.special?.ultimateType === 'b12Forget' && p.b12PenT > 0) {
-    const progress = 1 - p.b12PenT / 0.95;
-    ctx.save(); ctx.translate(camera.w / 2, camera.h / 2); ctx.rotate(-0.18 + progress * 0.36); ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = Math.min(1, p.b12PenT * 3);
-    if (p.b12PenSprite?.complete && p.b12PenSprite.naturalWidth) ctx.drawImage(p.b12PenSprite, -22, -78, 44, 156);
-    else { ctx.fillStyle = '#e6e9ef'; ctx.fillRect(-16, -58, 32, 116); ctx.fillStyle = '#e83f6f'; ctx.fillRect(-18, -67, 36, 18); ctx.fillStyle = '#a9c4ce'; ctx.fillRect(-22, -61, 44, 6); }
-    ctx.restore();
-  }
   if (p) {
     if (p.oc > 0) vignette('rgba(255,179,0,1)', 0.22 * Math.min(1, p.oc));
     if (p.diabeticT > 0) vignette('rgba(255,92,138,1)', 0.018 + (0.5 + 0.5 * Math.sin(world.time * 10)) * 0.026);

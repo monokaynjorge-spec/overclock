@@ -1,5 +1,9 @@
-import { NetworkProfile } from '../services/NetworkProfile.js';
-import { WEAPONS } from '../data/weapons.js';
+import { NetworkProfile, formatPlaytime } from '../services/NetworkProfile.js';
+import { ProfileStoreScreens } from './ProfileStoreScreens.js';
+import { WEAPONS, MAX_WEAPON_LEVEL } from '../data/weapons.js';
+import { PASSIVES } from '../data/passives.js';
+import { pixelIconImage } from './Icons.js';
+import { mountAdminPanel } from './AdminPanel.js';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7,8 +11,34 @@ const pct = (value) => `${Math.round(Number(value || 0) * 100)}%`;
 const shotsPerSecond = (cooldown) => cooldown > 0 ? (1 / cooldown).toFixed(1) : '—';
 const characterName = (value) => String(value ?? '').toUpperCase();
 
+function currentWeaponStats(weapon) {
+  const s = weapon.stats || {};
+  const values = [];
+  if (s.damage !== undefined) values.push(`${s.damage} dano`);
+  if (s.cooldown !== undefined) values.push(`${shotsPerSecond(s.cooldown)} proj/s`);
+  if (s.count > 1) values.push(`${s.count} proj.`);
+  if (s.range !== undefined) values.push(`${s.range}px alcance`);
+  if (s.pierce > 0) values.push(`perfura ${s.pierce}`);
+  if (s.radius !== undefined) values.push(`${s.radius}px área`);
+  if (s.jumps !== undefined) values.push(`${s.jumps} saltos`);
+  return values.join(' · ') || 'Efeito ativo';
+}
+
+function currentPassiveStats(id, player) {
+  const level = player.passives[id] || 0;
+  if (id === 'dano') return `+${Math.round((player.damageMult - 1) * 100)}% dano global`;
+  if (id === 'cadencia') return `+${Math.round(player.fireRateBase * 100)}% cadência`;
+  if (id === 'velocidade') return `+${Math.round((player.speedMult - 1) * 100)}% movimento · Dash ${player.dashCdMax.toFixed(2)}s`;
+  if (id === 'vida') return `${Math.round(player.maxHp)} HP máximo`;
+  if (id === 'ima') return `${Math.round(player.magnet)}px coleta de XP`;
+  if (id === 'critico') return `${player.regenRate.toFixed(2)} HP/s regenerado`;
+  if (id === 'dash') return `Dash recarrega em ${player.dashCdMax.toFixed(2)}s`;
+  return `Nível ${level}`;
+}
+
 function ultimateDescription(core) {
   const special = core.special || {};
+  if (special.ultimateType === 'b12Forget') return `Paralisa os inimigos por ${special.b12StunSeconds || 3}s, concede ${Math.round(((special.b12SpeedMult || 1) - 1) * 100)}% de velocidade e regenera ${special.b12Heal || 50} HP gradualmente. A cabeça cresce enquanto a barra carrega.`;
   if (special.ultimateType === 'insulinSpike') return `Cura ${pct(special.insulinHealRatio)} da vida actual, limitada ao HP máximo, e concede ${pct((special.insulinSpeedMult || 1) - 1)} de velocidade durante ${special.ultimateDuration}s.`;
   if (special.ultimateType === 'c4Area') return `Posiciona ${special.c4Count} cargas de C4; cada uma detona após ${special.c4Delay}s numa área de ${special.c4Radius}px e causa até ${special.c4Damage} de dano.`;
   if (special.ultimateType === 'superNoiajin') return `Activa a transformação durante ${special.ultimateDuration}s, com ${pct((special.superSpeedMult || 1) - 1)} de velocidade e ${pct((special.superFireRateMult || 1) - 1)} de cadência.`;
@@ -54,6 +84,7 @@ export class MenuScreens {
     this.menu = this._make();
     this.pause = this._make();
     this.over = this._make();
+    this.profileStore = new ProfileStoreScreens(root, this.network);
     if (this.music) {
       this.music.onChange = () => this._syncMusic();
       void this.music.load();
@@ -68,7 +99,7 @@ export class MenuScreens {
     return el;
   }
 
-  hideAll() { [this.auth, this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); }
+  hideAll() { [this.auth, this.menu, this.pause, this.over].forEach((el) => el.classList.add('hidden')); this.profileStore?.close(); }
 
   _audioHtml() {
     const settings = this.save.data.settings;
@@ -162,11 +193,11 @@ export class MenuScreens {
   }
 
   _networkHtml() {
-    return `<section class="network-box"><h3>Conta autenticada</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><button type="button" class="btn small logout">Sair</button></section>`;
+    return `<section class="network-box"><h3>Conta autenticada</h3><p class="sub">👤 <b>${esc(this.network.username)}</b> · esta conta é usada para vincular suas pontuações.</p><p class="sub">⏱ Tempo total jogado: <b>${formatPlaytime(this.network.totalPlaytimeSeconds)}</b></p><button type="button" class="btn small logout">Sair</button></section>`;
   }
 
   _authHtml() {
-    return `<main class="panel auth-panel"><div class="auth-kicker">SISTEMA DE ACESSO · OVERCLOCK</div><h1 class="logo">A REBUNDÂNCIA</h1><p class="sub">Entre ou crie sua conta para liberar a seleção de personagem e o ranking.</p><div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button><button type="button" class="auth-tab" data-auth-mode="register">Criar Conta</button></div><form class="auth-form"><label>Username<input name="username" maxlength="16" autocomplete="username" required pattern="[A-Za-z0-9_]{3,16}" placeholder="3–16 caracteres"></label><label>Senha <small>(mín. 8 caracteres)</small><input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Sua senha"></label><p class="auth-status" aria-live="polite"></p><button class="btn primary auth-submit" type="submit">Entrar</button></form></main>`;
+    return `<main class="panel auth-panel"><div class="auth-kicker">SISTEMA DE ACESSO · OVERCLOCK</div><h1 class="logo">A REBUNDÂNCIA</h1><p class="sub">Entre ou crie sua conta para liberar a seleção de personagem e o ranking.</p><aside class="epilepsy-warning" role="note"><h2>AVISO DE EPILEPSIA FOTOSSENSÍVEL</h2><p>Uma pequena parcela das pessoas pode apresentar crises convulsivas ou outros sintomas ao ser exposta a certas imagens visuais, incluindo luzes piscando, flashes ou padrões de alto contraste presentes neste jogo. Isso pode ocorrer mesmo em quem não tem histórico de epilepsia ou convulsões.</p><p>Se você ou alguém da sua família tiver histórico de epilepsia ou convulsões, consulte um médico antes de jogar. Interrompa o jogo imediatamente e procure atendimento médico se sentir tontura, visão alterada, espasmos nos olhos ou no rosto, tremores, desorientação, perda momentânea de consciência ou convulsão.</p></aside><div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button><button type="button" class="auth-tab" data-auth-mode="register">Criar Conta</button></div><form class="auth-form"><label>Username<input name="username" maxlength="16" autocomplete="username" required pattern="[A-Za-z0-9_]{3,16}" placeholder="3–16 caracteres"></label><label>Senha <small>(mín. 8 caracteres)</small><input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Sua senha"></label><p class="auth-status" aria-live="polite"></p><button class="btn primary auth-submit" type="submit">Entrar</button></form></main>`;
   }
 
   showAuth() {
@@ -195,12 +226,29 @@ export class MenuScreens {
   }
 
   async _refreshRanking() {
-    await this.network.loadRanking();
+    await Promise.all([this.network.loadRanking(), this.network.loadPlaytimeRanking()]);
     const content = this.root.querySelector('.ranking-content');
     if (content) content.innerHTML = this.network.rankingHtml();
+    const playtime = this.root.querySelector('.playtime-ranking-content');
+    if (playtime) playtime.innerHTML = this.network.playtimeRankingHtml();
   }
 
-  _rankingHtml() { return `<section class="ranking"><h3>Ranking online</h3><div class="ranking-content">${this.network.rankingHtml()}</div></section>`; }
+  _rankingHtml() { return `<section class="ranking"><h3>Ranking online</h3><div class="ranking-content">${this.network.rankingHtml()}</div><h3 class="ranking-playtime-title">Ranking de tempo jogado</h3><div class="playtime-ranking-content">${this.network.playtimeRankingHtml()}</div></section>`; }
+
+  _runBuildHtml(player) {
+    if (!player) return '';
+    const weapons = player.weapons.map((weapon) => {
+      const def = WEAPONS[weapon.id];
+      if (!def) return '';
+      return `<article class="pause-upgrade-card" style="--c:${def.color}"><div class="pause-upgrade-art">${pixelIconImage(def.iconImage)}</div><div class="pause-upgrade-copy"><div class="pause-upgrade-kicker">ARMA · NÍVEL ${weapon.level}${weapon.level >= MAX_WEAPON_LEVEL ? ' · MAX' : ''}</div><h3>${esc(def.name)}</h3><p>${esc(def.desc)}</p><strong>${esc(currentWeaponStats(weapon))}</strong></div></article>`;
+    }).join('');
+    const passives = Object.entries(player.passives).filter(([, level]) => level > 0).map(([id, level]) => {
+      const def = PASSIVES[id];
+      if (!def) return '';
+      return `<article class="pause-upgrade-card" style="--c:${def.color}"><div class="pause-upgrade-art">${pixelIconImage(def.iconImage)}</div><div class="pause-upgrade-copy"><div class="pause-upgrade-kicker">PASSIVA · NÍVEL ${level}/${def.max}</div><h3>${esc(def.name)}</h3><p>${esc(def.desc)}</p><strong>${esc(currentPassiveStats(id, player))}</strong></div></article>`;
+    }).join('');
+    return `<section class="pause-build" aria-label="Aprimoramentos atuais da run"><div class="pause-build-heading"><div><span class="profile-kicker">RUN ATUAL</span><h3>Aprimoramentos</h3></div><small>${player.weapons.length + Object.keys(player.passives).length} itens equipados · nível ${player.level}</small></div><div class="pause-build-grid">${weapons}${passives || '<p class="pause-build-empty">Nenhum passivo adquirido ainda.</p>'}</div></section>`;
+  }
 
   _profileHtml(core) {
     const weapon = WEAPONS[core.startWeapon];
@@ -231,8 +279,9 @@ export class MenuScreens {
     this.hideAll();
     this.menu.classList.add('menu-screen');
     this.menu.innerHTML = `<main class="panel menu-panel">
-      <h1 class="logo">A REBUNDACIA</h1>
+      <div class="account-badge">👤 <b>${esc(this.network.username)}</b></div><h1 class="logo">A REBUNDACIA</h1>
       <p class="sub menu-intro">Sobreviva à horda. Passe raspando nos inimigos durante o Dash para ativar o Overclock.</p>
+      <section class="overclock-explainer"><h2>O que é o Overclock?</h2><p>É o multiplicador de combate da run: ao acertar um inimigo de raspão durante o Dash, você ativa o Overclock, zera a recarga do Dash, carrega parte da Ultimate e recebe um multiplicador de cadência, dano crítico e efeitos visuais enquanto a carga estiver ativa. Encadeie novas raspadas antes do fim para aumentar o combo até <b>x6</b>.</p></section>
       <p class="menu-warning" role="note">Este jogo não contem imagens ou identidades de pessoas reais ou que não conscentiram o uso da mesma para INSPIRAÇÃO e nada além disso!</p>
       <div class="class-picker">${Object.values(this.cores).map((item) => { const name = characterName(item.name); return `<div class="core-card-wrap"><button class="core-card ${item.id === core.id ? 'selected' : ''}" data-core="${item.id}" style="--c:${item.color}">${item.splash ? `<img class="core-splash" src="${item.splash}" alt="Splashart de ${esc(name)}">` : ''}<div class="core-copy"><strong class="character-name">${esc(name)}</strong><small>${esc(item.role)}</small><span class="character-weapon">${esc(item.weaponName)} · Ultimate: ${esc(item.ultimate)}</span></div></button>${item.id === core.id ? `<button type="button" class="profile-expand ${this.profileOpen ? 'is-open' : ''}" id="btn-profile" aria-expanded="${this.profileOpen ? 'true' : 'false'}" aria-label="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}" title="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}">⤢</button>` : ''}</div>`; }).join('')}</div>
       ${this._profileHtml(core)}
@@ -243,13 +292,16 @@ export class MenuScreens {
         </fieldset>
         ${this._musicHtml()}
       </div>
-      <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button></div>
+      <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button>${this.network.player?.role === 'admin' ? '<button type="button" class="btn admin-panel-trigger" id="btn-admin-panel" aria-expanded="false">Admin Panel</button>' : ''}</div>
+      ${this.network.player?.role === 'admin' ? '<section id="admin-panel" class="admin-panel-shell hidden" aria-label="Admin Panel"></section>' : ''}
       <div class="controls"><b class="movement-key">${controlMode === 'cursor' ? 'Mouse' : 'WASD / Setas'}</b><span class="movement-hint">${controlMode === 'cursor' ? 'Mover seguindo o cursor' : 'Mover'}</span><b>Espaço / Shift</b><span>Dash (invulnerável; raspar em inimigos ativa o Overclock)</span><b>Q / E</b><span>Ultimate</span><b>Esc / P</b><span>Pausar</span><b>M</b><span>Mudo</span></div>
       <p class="sub control-note">No modo Cursor, o teclado também continua ativo para Dash, Ultimate, pausa e mudo.</p>
       <div class="menu-info-grid">${this._networkHtml()}${this._rankingHtml()}</div>
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
     </main>`;
+    if (this.network.player?.role === 'admin') mountAdminPanel(this.menu, this.network);
+    if (this.network.authenticated) this.profileStore.mount(this.menu, () => onPlay({ customProfile: true, core: this.cores[this.selectedId] || core }));
     this.menu.querySelectorAll('[data-core]').forEach((button) => {
       button.onclick = () => { this.selectedId = button.dataset.core; this.showMenu(onPlay); };
     });
@@ -264,13 +316,13 @@ export class MenuScreens {
     this.menu.querySelector('#btn-play').onclick = () => { this.audio.click(); onPlay(this.cores[this.selectedId]); };
     this._bindAudio(this.menu);
     this._bindMusic(this.menu);
-    this.menu.querySelector('.logout')?.addEventListener('click', () => { this.network.logout(); this.showAuth(); });
+    this.menu.querySelectorAll('.logout').forEach((button) => button.addEventListener('click', () => { this.network.logout(); this.showAuth(); }));
     this._bindControlMode(this.menu);
     this.menu.classList.remove('hidden');
   }
 
-  showPause(onResume, onMenu) {
-    this.pause.innerHTML = `<div class="panel pause-panel"><h2>Pausado</h2><p class="sub">A run está congelada.</p><button class="btn primary" id="btn-resume">Continuar <kbd>Esc</kbd></button><button class="btn" id="btn-quit">Abandonar run</button>${this._musicHtml()}${this._audioHtml()}</div>`;
+  showPause(onResume, onMenu, player = null) {
+    this.pause.innerHTML = `<div class="panel pause-panel"><h2>Pausado</h2><p class="sub">A run está congelada.</p><button class="btn primary" id="btn-resume">Continuar <kbd>Esc</kbd></button><button class="btn" id="btn-quit">Abandonar run</button>${this._runBuildHtml(player)}${this._musicHtml()}${this._audioHtml()}</div>`;
     this.pause.querySelector('#btn-resume').onclick = onResume;
     this.pause.querySelector('#btn-quit').onclick = onMenu;
     this._bindAudio(this.pause);
@@ -280,9 +332,10 @@ export class MenuScreens {
 
   showGameOver(result, onRetry, onMenu) {
     const ending = result.reason === 'abandon' ? 'Run encerrada' : 'Núcleo destruído';
-    const networkMessage = result.submitted ? 'Pontuação enviada para o ranking.' : 'A pontuação será mantida apenas se superar seu recorde anterior.';
+    const scoreMessage = result.submitted ? 'Pontuação enviada para o ranking.' : 'A pontuação será mantida apenas se superar seu recorde anterior.';
+    const coinMessage = result.coinsClaimError ? `Moedas não confirmadas: ${result.coinsClaimError}` : `Moedas creditadas: ${Number(result.coinsCredited || 0).toLocaleString('pt-BR')}`;
     const resultCharacter = characterName(result.character || '');
-    this.over.innerHTML = `<div class="panel game-over-panel"><h2 style="color:#ff3b4e">${ending}</h2>${result.record ? '<div class="record">Novo recorde de sobrevivência</div>' : ''}${result.gameOverLine ? `<p class="game-over-line">“${esc(result.gameOverLine)}”</p>` : ''}<div class="stats"><span>Personagem</span><b class="character-name">${esc(resultCharacter)}</b><span>Cenário</span><b>${esc(result.scenario || '—')}</b><span>Tempo</span><b>${fmt(result.time)}</b><span>Wave atingida</span><b>Wave ${result.wave}</b><span>Nível</span><b>${result.level}</b><span>Abates</span><b>${result.kills}</b><span>Pontuação</span><b>${Number(result.score || 0).toLocaleString('pt-BR')}</b><span>Melhor tempo</span><b>${fmt(result.best)}</b></div><p class="network-status">${networkMessage}</p>${this._rankingHtml()}<button class="btn primary" id="btn-retry">Reiniciar <kbd>R</kbd></button><button class="btn" id="btn-menu">Menu</button></div>`;
+    this.over.innerHTML = `<div class="panel game-over-panel"><h2 style="color:#ff3b4e">${ending}</h2>${result.record ? '<div class="record">Novo recorde de sobrevivência</div>' : ''}${result.gameOverLine ? `<p class="game-over-line">“${esc(result.gameOverLine)}”</p>` : ''}<div class="stats"><span>Personagem</span><b class="character-name">${esc(resultCharacter)}</b><span>Cenário</span><b>${esc(result.scenario || '—')}</b><span>Tempo</span><b>${fmt(result.time)}</b><span>Wave atingida</span><b>Wave ${result.wave}</b><span>Nível</span><b>${result.level}</b><span>Abates</span><b>${result.kills}</b><span>Moedas coletadas</span><b>${Number(result.coins || 0).toLocaleString('pt-BR')}</b><span>Pontuação</span><b>${Number(result.score || 0).toLocaleString('pt-BR')}</b><span>Melhor tempo</span><b>${fmt(result.best)}</b></div><p class="network-status">${esc(scoreMessage)} · ${esc(coinMessage)}</p>${this._rankingHtml()}<button class="btn primary" id="btn-retry">Reiniciar <kbd>R</kbd></button><button class="btn" id="btn-menu">Menu</button></div>`;
     this.over.querySelector('#btn-retry').onclick = onRetry;
     this.over.querySelector('#btn-menu').onclick = onMenu;
     this.over.classList.remove('hidden');
