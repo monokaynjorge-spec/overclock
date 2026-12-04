@@ -3,7 +3,7 @@ const number = (value) => Math.max(0, Math.floor(Number(value) || 0));
 const dateTime = (value) => value ? new Date(value).toLocaleString('pt-BR') : '—';
 
 function renderOnline(rows = []) {
-  if (!rows.length) return '<p class="admin-empty">Nenhuma sessão online nos últimos 45 segundos.</p>';
+  if (!rows.length) return '<p class="admin-empty">Nenhuma sessão online nos últimos 60 segundos.</p>';
   return `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Jogador / Estado</th><th>Run atual</th><th>IP da sessão</th><th>Último heartbeat</th></tr></thead><tbody>${rows.map((row) => `<tr><td><b>${esc(row.player_name)}</b><small>${esc(row.game_state)}</small></td><td>${row.game_state !== 'MENU' ? `Cenário ${esc(row.scenario || '—')} · Wave ${number(row.wave)} · Nv ${number(row.level)} · Abates ${number(row.kills)} · Score ${number(row.score).toLocaleString('pt-BR')} · ${number(row.elapsed_seconds)}s` : 'Sem run ativa'}</td><td><code>${esc(row.client_ip || '—')}</code></td><td>${dateTime(row.last_seen_at)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
