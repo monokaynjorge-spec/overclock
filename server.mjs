@@ -435,7 +435,6 @@ const server = createServer(async (req, res) => {
     if (kind === 'player-profile') {
       const player = await authenticatedPlayer(req);
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para salvar o visual.');
-      if (!player.isBetaTester) return errorResponse(res, 403, 'beta_restrito', 'O Profile 1 está disponível apenas para a conta beta autorizada.');
       const payload = await body(req);
       const config = payload.config && typeof payload.config === 'object' ? payload.config : {};
       if (payload.slot !== 'profile1' || !BODY_TYPES.includes(String(config.bodyType || ''))) {
@@ -443,9 +442,9 @@ const server = createServer(async (req, res) => {
       }
       const selected = {
         bodyType: String(config.bodyType), outfitId: String(config.outfitId || ''),
-        hairId: String(config.hairId || ''), weaponId: String(config.weaponId || 'insulina'),
+        hairId: String(config.hairId || ''), accessoryId: String(config.accessoryId || 'accessory_none'), weaponId: String(config.weaponId || 'insulina'),
       };
-      const categories = { outfitId: 'outfits', hairId: 'hair', weaponId: 'primary_weapons' };
+      const categories = { outfitId: 'outfits', hairId: 'hair', accessoryId: 'accessories', weaponId: 'primary_weapons' };
       const owned = new Set(player.unlocked_items);
       for (const [field, category] of Object.entries(categories)) {
         const item = STORE_ITEM_BY_ID[selected[field]];
@@ -453,7 +452,7 @@ const server = createServer(async (req, res) => {
           return errorResponse(res, 422, 'item_nao_desbloqueado', 'Todos os itens escolhidos precisam estar desbloqueados na conta.');
         }
         if (category === 'primary_weapons' && !PRIMARY_WEAPON_IDS.includes(selected[field])) return errorResponse(res, 422, 'arma_invalida', 'A arma escolhida não pertence ao catálogo principal.');
-        if (category !== 'primary_weapons' && !item.assets?.[selected.bodyType]) return errorResponse(res, 422, 'sprite_incompativel', 'O sprite escolhido não existe para este biotipo.');
+        if ((category === 'outfits' || category === 'hair') && !item.assets?.[selected.bodyType]) return errorResponse(res, 422, 'sprite_incompativel', 'O sprite escolhido não existe para este biotipo.');
       }
       const profiles = { ...(player.profiles || PROFILE_DEFAULTS), profile1: selected };
       const { data: updated, error } = await supabase.from('players').update({ profiles }).eq('id', player.id).select(PLAYER_FIELDS).single();
