@@ -7,7 +7,7 @@ export class HUD {
   constructor(onMute) {
     const $ = (id) => document.getElementById(id);
     this.root = $('hud'); this.hpfill = $('hpfill'); this.hptext = $('hptext'); this.xpfill = $('xpfill');
-    this.lvl = $('lvl'); this.kills = $('kills'); this.wave = $('wave'); this.timer = $('timer'); this.ultimateTimer = $('ultimate-timer'); this.warning = $('ultimate-warning'); this.debug = $('debug');
+    this.lvl = $('lvl'); this.kills = $('kills'); this.wave = $('wave'); this.timer = $('timer'); this.score = $('score'); this.ultimateTimer = $('ultimate-timer'); this.warning = $('ultimate-warning'); this.debug = $('debug');
     this.coins = $('coins');
     this.dash = $('dashfill'); this.oc = $('ocfill'); this.ocx = $('ocx'); this.ult = $('ultfill');
     this.toastEl = $('toast'); this.mute = $('btn-mute'); this.buildEl = $('build-panel');
@@ -44,6 +44,7 @@ export class HUD {
     this._txt('lvl', this.lvl, String(p.level));
     this._txt('kills', this.kills, String(world.kills));
     this._txt('coins', this.coins, String(Math.max(0, Math.floor(Number(world.runCoins) || 0))));
+    this._txt('score', this.score, Math.max(0, Math.floor(Number(world.score) || 0)).toLocaleString('pt-BR'));
     const part = Math.max(1, world.unlockedPart || 1);
     const scenarioName = world.office?.scenario?.name || 'Cenário';
     const waveProgress = world.runComplete ? 'CONCLUÍDA' : (world.activeBossLevel !== null ? 'BOSS' : `${world.waveKills || 0}/${world.waveQuota || 0}`);
