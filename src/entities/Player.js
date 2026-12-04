@@ -8,7 +8,7 @@ const BUS_HALF_LENGTH = 36;
 const BUS_DRAW_WIDTH = 64;
 const BUS_DRAW_LENGTH = 96;
 const BUS_LOCAL_FORWARD_ANGLE = 0.72;
-const B12_RENDER_MULTIPLIER = 1.42;
+const B12_RENDER_MULTIPLIER = 1.18;
 const B12_NECK_RATIO = 0.36;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -43,7 +43,7 @@ function drawKiAura(ctx, time, r) {
   ctx.restore();
 }
 
-function drawBe12Fallback(ctx, size, headScale) {
+function drawBe12Fallback(ctx, size) {
   const unit = size / 256;
   ctx.save(); ctx.scale(unit, unit); ctx.imageSmoothingEnabled = false;
   // Corpo com silhueta e contorno em blocos, mantendo o enquadramento 128×256.
@@ -54,14 +54,7 @@ function drawBe12Fallback(ctx, size, headScale) {
   ctx.fillStyle = '#e7b8a1'; ctx.fillRect(-11, 26, 22, 14);
   ctx.fillStyle = '#22283b'; ctx.fillRect(-25, 53, 20, 34); ctx.fillRect(5, 53, 20, 34);
   ctx.fillStyle = '#4c5263'; ctx.fillRect(-28, 82, 24, 8); ctx.fillRect(4, 82, 24, 8);
-  // A escala é ancorada no pescoço para o crescimento acompanhar a carga de 0 a 100%.
-  ctx.save(); ctx.translate(0, -39); ctx.scale(headScale, headScale);
-  ctx.fillStyle = '#151826'; ctx.fillRect(-22, -56, 44, 14); ctx.fillRect(-27, -46, 10, 25); ctx.fillRect(17, -48, 10, 24); ctx.fillRect(-20, -27, 9, 8);
-  ctx.fillStyle = '#e6b49e'; ctx.fillRect(-18, -44, 36, 38); ctx.fillRect(-22, -37, 5, 15); ctx.fillRect(17, -37, 5, 15);
-  ctx.fillStyle = '#242638'; ctx.fillRect(-17, -49, 34, 8); ctx.fillRect(-22, -43, 9, 11); ctx.fillRect(13, -43, 9, 10);
-  ctx.fillStyle = '#31233a'; ctx.fillRect(-11, -31, 5, 3); ctx.fillRect(6, -31, 5, 3); ctx.fillRect(-5, -15, 10, 3);
-  ctx.fillStyle = '#fff0d8'; ctx.fillRect(-9, -31, 3, 3); ctx.fillRect(8, -31, 3, 3);
-  ctx.restore(); ctx.restore();
+  ctx.restore();
 }
 
 export const xpNeeded = (level) => Math.floor(10 + level * 4 + level * level * 0.36);
@@ -88,7 +81,7 @@ export class Player {
     this.critBase = core.critBase; this.critMult = core.critMult; this.dashCdMult = 1; this.regenRate = 0;
     this.invuln = 0; this.dead = false;
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
-    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.b12PenT = 0; this.busT = 0;
+    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
     this.b12HealApplied = 0;
     this.akFlashT = 0; this.akRecoilT = 0;
@@ -96,8 +89,8 @@ export class Player {
     this._berserkTarget = null; this._berserkTargetT = 0; this.stumbleT = 0;
     this.tileThrowT = 0;
     this.weaponSprite = null;
-    this.b12PenSprite = null;
-    if (core.id === 'be12' && typeof Image !== 'undefined') { this.b12PenSprite = new Image(); this.b12PenSprite.src = '/assets/weapons/caneta-esquecimento-b12.png'; }
+    this.b12HeadSprite = null;
+    if (core.id === 'be12' && typeof Image !== 'undefined') { this.b12HeadSprite = new Image(); this.b12HeadSprite.src = '/assets/characters/be12-head-overlay.png'; }
     if (core.startWeapon && WEAPONS[core.startWeapon]?.sprite && typeof Image !== 'undefined') { this.weaponSprite = new Image(); this.weaponSprite.src = WEAPONS[core.startWeapon].sprite; }
     this.stumbleDX = 1; this.stumbleDY = 0;
     this.xp = 0; this.level = 1;
@@ -237,7 +230,7 @@ export class Player {
     const type = this.core.special?.ultimateType;
     if (type === 'b12Forget') {
       const duration = this.core.special?.ultimateDuration || 3.8;
-      this.b12PenT = 0.95; this.b12HealApplied = 0; this.beginUltimate(duration);
+      this.b12HealApplied = 0; this.beginUltimate(duration);
       world.b12FlashT = 1; world.b12FlashDuration = 1;
       const stunSeconds = this.core.special?.b12StunSeconds || 3;
       for (const enemy of world.enemies) {
@@ -350,7 +343,6 @@ export class Player {
     if (this.superNoiajinT > 0) this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
     if (this.diabeticT > 0) this.diabeticT = Math.max(0, this.diabeticT - dt);
     if (this.insulinSyringeT > 0) this.insulinSyringeT = Math.max(0, this.insulinSyringeT - dt);
-    if (this.b12PenT > 0) this.b12PenT = Math.max(0, this.b12PenT - dt);
     if (this.busFlashT > 0) this.busFlashT = Math.max(0, this.busFlashT - dt);
     if (this.busT > 0) {
       input.consume('dash');
@@ -599,18 +591,6 @@ export class Player {
       ctx.fillStyle = '#dce8eb'; ctx.fillRect(-8, -17, 16, 4); ctx.fillRect(-2, 14, 4, 8); ctx.fillStyle = '#a9c3cc'; ctx.fillRect(-1, 19, 2, 6);
       ctx.restore();
     }
-    if (this.b12PenT > 0) {
-      const progress = 1 - this.b12PenT / 0.95;
-      ctx.save(); ctx.translate(r * (1.65 - progress * 0.5), -r * (0.78 - progress * 0.16)); ctx.rotate(-0.62 + progress * 0.72);
-      if (this.b12PenSprite?.complete && this.b12PenSprite.naturalWidth) {
-        ctx.imageSmoothingEnabled = false; ctx.drawImage(this.b12PenSprite, -8, -29, 16, 58);
-      } else {
-        ctx.fillStyle = '#111827'; ctx.fillRect(-6, -19, 12, 39); ctx.fillStyle = '#e6e9ef'; ctx.fillRect(-4, -16, 8, 31);
-        ctx.fillStyle = '#e83f6f'; ctx.fillRect(-5, -22, 10, 8); ctx.fillStyle = '#ffadc2'; ctx.fillRect(-3, -20, 6, 3);
-        ctx.fillStyle = '#a9c4ce'; ctx.fillRect(-8, -20, 16, 4); ctx.fillRect(-2, 20, 4, 6); ctx.fillStyle = '#e7faff'; ctx.fillRect(-1, 26, 2, 5);
-      }
-      ctx.restore();
-    }
     if (this.diabeticT > 0) {
       const glow = 0.22 + 0.14 * Math.sin(time * 12);
       ctx.globalAlpha = glow; ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.arc(0, 0, r * 1.72 + Math.sin(time * 12) * 4, 0, TAU); ctx.fill();
@@ -631,12 +611,16 @@ export class Player {
       if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
         const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
         // O corte fica na base da gola: cabelo, rosto, barba e queixo escalam juntos.
-        const bodyStart = B12_NECK_RATIO, headEnd = B12_NECK_RATIO;
-        const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY, headH = spriteHeight * headEnd;
+        const bodyStart = B12_NECK_RATIO;
+        const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY;
         ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * bodyStart, dw, dh * (1 - bodyStart));
-        const scaledHeadH = dh * headEnd * headScale, neckY = -dh / 2 + dh * headEnd;
-        ctx.drawImage(displaySprite, 0, 0, spriteWidth, headH, -dw * headScale / 2, neckY - scaledHeadH, dw * headScale, scaledHeadH);
-      } else drawBe12Fallback(ctx, size, headScale);
+        const neckY = -dh / 2 + dh * B12_NECK_RATIO;
+        if (this.b12HeadSprite?.complete && this.b12HeadSprite.naturalWidth) {
+          const headRatio = this.b12HeadSprite.naturalWidth / this.b12HeadSprite.naturalHeight;
+          const headH = dh * B12_NECK_RATIO * headScale, headW = headH * headRatio;
+          ctx.drawImage(this.b12HeadSprite, -headW / 2, neckY - headH, headW, headH);
+        }
+      } else drawBe12Fallback(ctx, size);
       ctx.restore();
       if (this.oc > 0) { ctx.strokeStyle = '#ffb300'; ctx.globalAlpha = base * 0.75; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, size * 0.48, 0, TAU); ctx.stroke(); }
       ctx.restore(); return;
