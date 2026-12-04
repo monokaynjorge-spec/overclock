@@ -607,9 +607,10 @@ export class Player {
       ctx.scale(this.moveDir * (this.core.defaultFacing || 1) * this.scaleX, this.scaleY);
       if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
         const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
-        const bodyY = spriteHeight * 0.4, bodyH = spriteHeight - bodyY, headH = spriteHeight * 0.46;
-        ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * 0.4, dw, dh * 0.6);
-        const scaledHeadH = dh * 0.46 * headScale, neckY = -dh / 2 + dh * 0.46;
+        const bodyStart = 0.28, headEnd = 0.32;
+        const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY, headH = spriteHeight * headEnd;
+        ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * bodyStart, dw, dh * (1 - bodyStart));
+        const scaledHeadH = dh * headEnd * headScale, neckY = -dh / 2 + dh * headEnd;
         ctx.drawImage(displaySprite, 0, 0, spriteWidth, headH, -dw * headScale / 2, neckY - scaledHeadH, dw * headScale, scaledHeadH);
       } else drawBe12Fallback(ctx, size, headScale);
       ctx.restore();
