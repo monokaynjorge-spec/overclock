@@ -1,7 +1,6 @@
 import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS } from '../data/customItems.js';
 
 const TOKEN_KEY = 'rebundacia_auth_token_v1';
-const SESSION_ID_KEY = 'rebundacia_live_session_v1';
 const PENDING_COIN_CLAIM_KEY = 'rebundacia_pending_coin_claim_v1';
 const PENDING_PLAYTIME_CLAIMS_KEY = 'rebundacia_pending_playtime_claims_v1';
 const configuredServer = String(import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
@@ -11,13 +10,7 @@ const SERVER_BASE = configuredServer || localServer;
 const apiUrl = (path) => `${SERVER_BASE}${path}`;
 const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const writeToken = (value) => { try { if (value) localStorage.setItem(TOKEN_KEY, value); else localStorage.removeItem(TOKEN_KEY); } catch {} };
-const liveSessionId = () => {
-  try {
-    let value = localStorage.getItem(SESSION_ID_KEY);
-    if (!value) { value = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`; localStorage.setItem(SESSION_ID_KEY, value); }
-    return value;
-  } catch { return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`; }
-};
+const liveSessionId = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
 const readPendingCoinClaim = () => { try { const raw = localStorage.getItem(PENDING_COIN_CLAIM_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } };
 const writePendingCoinClaim = (value) => { try { if (value) localStorage.setItem(PENDING_COIN_CLAIM_KEY, JSON.stringify(value)); else localStorage.removeItem(PENDING_COIN_CLAIM_KEY); } catch {} };
 const readPendingPlaytimeClaims = () => {
@@ -90,6 +83,7 @@ export const NetworkProfile = {
     this.token = readToken();
     if (!this.token) return false;
     if (!(await this.refreshPlayer())) { this.logout(); return false; }
+    void this.sendHeartbeat({ state: 'MENU' });
     await this.flushPendingPlaytimeClaims();
     await this.flushPendingCoinClaim();
     await this.loadRanking();
@@ -104,7 +98,7 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl(`/api/auth/${mode}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUsername, password }) });
       const { value } = await parseResponse(response);
       if (!response.ok) return { ok: false, message: value.message || 'Não foi possível autenticar.' };
-      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); await this.flushPendingPlaytimeClaims(); await this.flushPendingCoinClaim(); await this.loadRanking(); await this.loadPlaytimeRanking(); return { ...value, player: this.player };
+      this.token = value.token; this._setPlayer(value.player); writeToken(this.token); void this.sendHeartbeat({ state: 'MENU' }); await this.flushPendingPlaytimeClaims(); await this.flushPendingCoinClaim(); await this.loadRanking(); await this.loadPlaytimeRanking(); return { ...value, player: this.player };
     } catch { return { ok: false, message: 'Servidor indisponível. Tente novamente em instantes.' }; }
   },
   logout() { this.token = ''; this.player = null; this.online = false; this.ranking = []; this.playtimeRanking = []; this.runToken = ''; writeToken(''); },
@@ -137,7 +131,7 @@ export const NetworkProfile = {
     try {
       const response = await fetch(apiUrl('/api/session/heartbeat'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
-        body: JSON.stringify({ ...snapshot, sessionId: liveSessionId() }),
+        body: JSON.stringify({ ...snapshot, sessionId: liveSessionId }),
       });
       const { value } = await parseResponse(response);
       return { ...value, ok: response.ok && value.ok };
