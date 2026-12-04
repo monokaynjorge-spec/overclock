@@ -1,6 +1,7 @@
 import { DEFAULT_UNLOCKED_ITEMS, PROFILE_DEFAULTS } from '../data/customItems.js';
 
 const TOKEN_KEY = 'rebundacia_auth_token_v1';
+const SESSION_ID_KEY = 'rebundacia_live_session_v1';
 const PENDING_COIN_CLAIM_KEY = 'rebundacia_pending_coin_claim_v1';
 const PENDING_PLAYTIME_CLAIMS_KEY = 'rebundacia_pending_playtime_claims_v1';
 const configuredServer = String(import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
@@ -10,6 +11,13 @@ const SERVER_BASE = configuredServer || localServer;
 const apiUrl = (path) => `${SERVER_BASE}${path}`;
 const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const writeToken = (value) => { try { if (value) localStorage.setItem(TOKEN_KEY, value); else localStorage.removeItem(TOKEN_KEY); } catch {} };
+const liveSessionId = () => {
+  try {
+    let value = localStorage.getItem(SESSION_ID_KEY);
+    if (!value) { value = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`; localStorage.setItem(SESSION_ID_KEY, value); }
+    return value;
+  } catch { return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`; }
+};
 const readPendingCoinClaim = () => { try { const raw = localStorage.getItem(PENDING_COIN_CLAIM_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } };
 const writePendingCoinClaim = (value) => { try { if (value) localStorage.setItem(PENDING_COIN_CLAIM_KEY, JSON.stringify(value)); else localStorage.removeItem(PENDING_COIN_CLAIM_KEY); } catch {} };
 const readPendingPlaytimeClaims = () => {
@@ -118,12 +126,50 @@ export const NetworkProfile = {
       const response = await fetch(apiUrl('/api/economy/start-run'), { method: 'POST', headers: { ...this.authHeaders() } });
       const { value } = await parseResponse(response);
       if (value.player) this._setPlayer(value.player);
-      if (!response.ok || !value.runToken) return { ok: false, message: value.message || 'Moedas da run não sincronizadas.' };
+      if (!response.ok || !value.runToken) return { ok: false, rejected: response.status === 401 || response.status === 403, message: value.message || 'Moedas da run não sincronizadas.' };
       if (!value.coinRunEnabled) { this.runToken = ''; return { ok: false, skipped: true, coinRunEnabled: false, startedAt: value.startedAt }; }
       this.runToken = value.runToken;
       return { ok: true, coinRunEnabled: true, startedAt: value.startedAt };
     } catch { return { ok: false, skipped: true }; }
   },
+  async sendHeartbeat(snapshot = {}) {
+    if (!this.authenticated) return { ok: false, skipped: true };
+    try {
+      const response = await fetch(apiUrl('/api/session/heartbeat'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
+        body: JSON.stringify({ ...snapshot, sessionId: liveSessionId() }),
+      });
+      const { value } = await parseResponse(response);
+      return { ...value, ok: response.ok && value.ok };
+    } catch { return { ok: false, skipped: true }; }
+  },
+  async adminRequest(path, method = 'GET', payload = undefined) {
+    if (this.player?.role !== 'admin' || !this.authenticated) return { ok: false, message: 'Apenas Admin pode acessar este painel.' };
+    try {
+      const response = await fetch(apiUrl(path), {
+        method, headers: { ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }), ...this.authHeaders() },
+        ...(payload === undefined ? {} : { body: JSON.stringify(payload) }), cache: 'no-store',
+      });
+      const { value } = await parseResponse(response);
+      return { ...value, ok: response.ok && value.ok, message: value.message || (response.ok ? '' : 'A ação administrativa falhou.') };
+    } catch { return { ok: false, message: 'Não foi possível conectar ao servidor.' }; }
+  },
+  async adminOverview() {
+    const paths = ['/api/admin/online', '/api/admin/players', '/api/admin/rankings', '/api/admin/playtime'];
+    const values = await Promise.all(paths.map((path) => this.adminRequest(path)));
+    const failure = values.find((value) => !value.ok);
+    return failure ? { ok: false, message: failure.message } : {
+      ok: true, online: values[0].online || [], players: values[1].players || [], rankings: values[2].rankings || [], playtime: values[3].playtime || [],
+    };
+  },
+  async adminOnline() { return this.adminRequest('/api/admin/online'); },
+  async adminUpdatePlayer(id, payload) { return this.adminRequest(`/api/admin/players/${encodeURIComponent(id)}`, 'PATCH', payload); },
+  async adminCoins(id, operation, amount) { return this.adminRequest(`/api/admin/players/${encodeURIComponent(id)}/coins`, 'POST', { operation, amount }); },
+  async adminUpdateRanking(id, payload) { return this.adminRequest(`/api/admin/rankings/${encodeURIComponent(id)}`, 'PATCH', payload); },
+  async adminDeleteRanking(id) { return this.adminRequest(`/api/admin/rankings/${encodeURIComponent(id)}`, 'DELETE'); },
+  async adminUpdatePlaytime(id, payload) { return this.adminRequest(`/api/admin/playtime/${encodeURIComponent(id)}`, 'PATCH', payload); },
+  async adminDeletePlaytime(id) { return this.adminRequest(`/api/admin/playtime/${encodeURIComponent(id)}`, 'DELETE'); },
+  async adminWipeRankings() { return this.adminRequest('/api/admin/rankings/wipe', 'POST', {}); },
   async claimRunCoins({ coins, elapsedSeconds, kills }) {
     if (!this.authenticated || !this.runToken) return { ok: false, skipped: true, applied: 0 };
     const claim = { playerId: this.player?.id || '', runToken: this.runToken, coins: Math.max(0, Math.floor(Number(coins) || 0)), elapsedSeconds: Math.max(0, Math.floor(Number(elapsedSeconds) || 0)), kills: Math.max(0, Math.floor(Number(kills) || 0)) };
