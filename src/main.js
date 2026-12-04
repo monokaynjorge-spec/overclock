@@ -182,7 +182,7 @@ async function startRun(requestedSelection = null) {
     world.runFinalized = false; world.lastRunResult = null; world.office.setWave(1);
     world.bossesSpawned.clear(); world.bossesDefeated.clear(); world.activeBossLevel = null; world.healDrops = 0;
     world.hurtT = 0; world.pulseT = 0; world.directorWave = null; world.dragQueenMode = false; world.damageByWeapon = {};
-    world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.bgGrid.reset();
+    world.projectiles.clear(); world.enemyProjectiles.length = 0; world.pickups.clear(); world.particles.clear(); world.fatalErrors.length = 0; world.c4Charges.length = 0; world.c4Explosions.length = 0; world.routerPulses.length = 0; world.thermalPuddles.length = 0; world.chainArcs.length = 0; world.b12Chain = null; world.b12FlashT = 0; world.bgGrid.reset();
     const p = new Player(core, { composedSprite });
     p.x = ARENA.w / 2; p.y = ARENA.h / 2;
     world.player = p;
@@ -410,14 +410,17 @@ function spawnEnemy(def, x, y) {
   return e;
 }
 
-world.spawnBossMinions = (boss, count) => {
+world.spawnBossMinions = (boss, count, tier = boss.def.bossTier || 1) => {
   const livingAdds = world.enemies.reduce((n, enemy) => n + (enemy.alive && enemy.bossMinion ? 1 : 0), 0);
-  const amount = Math.min(count, Math.max(0, 6 - livingAdds));
+  const maxAdds = Math.min(10, 6 + Math.max(0, tier - 1));
+  const amount = Math.min(count, Math.max(0, maxAdds - livingAdds));
+  const minionTypes = ['sprinter', 'atirador', 'brute', 'conjurador', 'artilheiro'];
   for (let i = 0; i < amount; i++) {
     const angle = i * TAU / Math.max(1, amount) + world.time;
     const x = Math.max(36, Math.min(ARENA.w - 36, boss.x + Math.cos(angle) * (boss.r + 62)));
     const y = Math.max(36, Math.min(ARENA.h - 36, boss.y + Math.sin(angle) * (boss.r + 62)));
-    const add = spawnEnemy(ENEMIES.sprinter, x, y);
+    const minionId = minionTypes[(i + tier - 1) % minionTypes.length];
+    const add = spawnEnemy(ENEMIES[minionId], x, y);
     add.bossMinion = true; add.maxHp *= 0.72; add.hp = add.maxHp; add.damage *= 0.72; add.speed *= 1.12;
     add.knockbackResistance = Math.min(0.94, add.knockbackResistance + 0.08);
   }
@@ -667,10 +670,10 @@ function drawSpecialEffects(ctx, cam) {
   }
   for (const arc of world.chainArcs) {
     const a = arc.a, b = arc.b; if (!cam.inView((a.x+b.x)/2, (a.y+b.y)/2, 80)) continue;
-    ctx.save(); const arcAlpha = Math.max(0, arc.life / arc.max); ctx.globalAlpha = arcAlpha; ctx.strokeStyle = '#8edbff'; ctx.lineWidth = 4; ctx.beginPath();
+    ctx.save(); const arcAlpha = Math.max(0, arc.life / arc.max); ctx.globalAlpha = arcAlpha; ctx.strokeStyle = arc.color || '#8edbff'; ctx.lineWidth = 4; ctx.beginPath();
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d; ctx.moveTo(a.x, a.y); for (let i = 1; i < 5; i++) { const t = i / 5, wobble = Math.sin(i * 9 + world.time * 80) * 9; ctx.lineTo(a.x + dx * t + nx * wobble, a.y + dy * t + ny * wobble); } ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
     // Glow sem shadowBlur: segundo traço largo e translúcido sobre o mesmo path.
-    ctx.save(); ctx.globalAlpha = arcAlpha * 0.28; ctx.strokeStyle = '#168dff'; ctx.lineWidth = 13; ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = arcAlpha * 0.28; ctx.strokeStyle = arc.color || '#168dff'; ctx.lineWidth = 13; ctx.stroke(); ctx.restore();
   }
 }
 
@@ -688,6 +691,28 @@ function damageEnemy(e, base, weaponId, nx, ny, knock, hitInfo = {}) {
   world.particles.text(e.x, e.y - e.r, String(Math.round(dmg)), crit ? '#ffe14a' : '#ffffff', crit ? 18 : 13);
   audio.hit();
   if (e.hp <= 0) killEnemy(e, hitInfo);
+}
+
+function updateB12Ultimate(dt) {
+  world.b12FlashT = Math.max(0, (world.b12FlashT || 0) - dt);
+  const chain = world.b12Chain;
+  if (!chain) return;
+  chain.timer -= dt;
+  if (chain.timer > 0) return;
+  const origin = chain.current || { x: chain.x, y: chain.y };
+  let target = null, bestSq = (chain.current ? 330 : 720) ** 2;
+  for (const enemy of world.enemies) {
+    if (!enemy.alive || chain.hit.has(enemy)) continue;
+    const dx = enemy.x - origin.x, dy = enemy.y - origin.y, distanceSq = dx * dx + dy * dy;
+    if (distanceSq < bestSq) { target = enemy; bestSq = distanceSq; }
+  }
+  if (!target || chain.jumps <= 0) { world.b12Chain = null; return; }
+  const dx = target.x - origin.x, dy = target.y - origin.y, distance = Math.hypot(dx, dy) || 1;
+  chain.hit.add(target); chain.jumps--; chain.current = target; chain.timer = 0.1;
+  target.stunnedT = Math.max(target.stunnedT || 0, world.player?.core.special?.b12StunSeconds || 2.5);
+  damageEnemy(target, 30 * Math.pow(0.91, chain.hit.size - 1), 'vitamina_b12', dx / distance, dy / distance, 48, { b12Ultimate: true });
+  world.chainArcs.push({ a: origin, b: target, life: 0.2, max: 0.2, color: '#e6a7ff' });
+  world.particles.burst(target.x, target.y, '#e6a7ff', 7, 200, 0.2, 1.8);
 }
 
 world.applyDamage = damageEnemy;
@@ -941,6 +966,7 @@ function simulate(dt) {
 
   spawner(dt);
   for (const e of world.enemies) if (e.alive) { e.terrainSlow = onThermalPuddle(e) ? 0.75 : 1; e.signalSlowT = Math.max(0, (e.signalSlowT || 0) - dt); e.signalSlowAmount = e.signalSlowT > 0 ? (e.signalSlowAmount || 0) : 0; e.signalSlow = 1 - e.signalSlowAmount; e.update(dt, world); }
+  updateB12Ultimate(dt);
   resolveBossProjectiles();
   updateEnemyProjectiles(dt);
   updateDirectorWave(dt);
@@ -969,11 +995,12 @@ function simulate(dt) {
         }
         continue;
       }
-      const hurt = p.hurt(e.damage);
+      const contactDamage = e.def.boss ? p.maxHp * 0.3 : e.damage;
+      const hurt = p.hurt(contactDamage);
       if (hurt === 'stumble') {
         hud.toast('TROPEÇOU!'); camera.shake(0.7); world.particles.text(p.x, p.y - 24, 'TROPEÇOU!', '#d7ff28', 18); world.particles.burst(p.x, p.y, '#d7ff28', 24, 420, 0.5, 3);
         for (const other of world.enemies) { const ox = other.x - p.x, oy = other.y - p.y; if (other.alive && ox * ox + oy * oy < 70 * 70) damageEnemy(other, 22, 'tropecou', ox / (Math.hypot(ox, oy) || 1), oy / (Math.hypot(ox, oy) || 1), 300); }
-      } else if (hurt) { hurtPlayer(e, e.damage, e.x, e.y, true); if (state === STATE.GAME_OVER) return; }
+      } else if (hurt) { hurtPlayer(e, contactDamage, e.x, e.y, true); if (state === STATE.GAME_OVER) return; }
     }
   }
 
@@ -1072,6 +1099,9 @@ function render(real) {
   world.particles.draw(ctx, camera);
   camera.end(ctx);
 
+  if (world.b12FlashT > 0) {
+    ctx.globalAlpha = Math.min(0.24, world.b12FlashT * 0.9); ctx.fillStyle = '#fffaff'; ctx.fillRect(0, 0, camera.w, camera.h); ctx.globalAlpha = 1;
+  }
   if (p) {
     if (p.oc > 0) vignette('rgba(255,179,0,1)', 0.22 * Math.min(1, p.oc));
     if (p.diabeticT > 0) vignette('rgba(255,92,138,1)', 0.018 + (0.5 + 0.5 * Math.sin(world.time * 10)) * 0.026);
