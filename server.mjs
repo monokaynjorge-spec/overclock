@@ -121,6 +121,7 @@ function route(pathname, method) {
   if (pathname === '/api/auth/me' && method === 'GET') return 'auth-me';
   if (pathname === '/api/economy/start-run' && method === 'POST') return 'economy-start';
   if (pathname === '/api/economy/claim-coins' && method === 'POST') return 'economy-claim';
+  if (pathname === '/api/playtime/claim' && method === 'POST') return 'playtime-claim';
   if (pathname === '/api/store/buy' && method === 'POST') return 'store-buy';
   if (pathname === '/api/player/profile' && method === 'POST') return 'player-profile';
   if (pathname === '/api/ranking' && method === 'GET') return 'ranking-get';
@@ -183,6 +184,35 @@ const server = createServer(async (req, res) => {
       if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para iniciar uma run sincronizada.');
       const token = createRunToken(player);
       return json(res, 200, { ok: true, coinRunEnabled: true, runToken: token, startedAt: Date.now(), player });
+    }
+    if (kind === 'playtime-claim') {
+      const player = await authenticatedPlayer(req);
+      if (!player) return errorResponse(res, 401, 'nao_autenticado', 'Faça login para registrar o tempo jogado.');
+      const payload = await body(req);
+      const run = parseToken(payload.runToken);
+      if (!run || run.sub !== player.id || typeof run.runId !== 'string' || !Number.isFinite(run.startedAt)) {
+        return errorResponse(res, 401, 'run_token_invalido', 'A autorização desta run é inválida ou expirou.');
+      }
+      const elapsedSeconds = Math.floor(Number(payload.elapsedSeconds));
+      const realElapsed = Math.max(0, Math.floor((Date.now() - run.startedAt) / 1000));
+      if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > 21600 || elapsedSeconds > realElapsed + 5) {
+        return errorResponse(res, 422, 'playtime_invalido', 'O tempo informado excede a duração validada desta run.');
+      }
+      const { data: claim, error } = await supabase.rpc('claim_run_playtime', {
+        p_player_id: player.id, p_run_id: run.runId, p_elapsed_seconds: elapsedSeconds,
+      });
+      if (error) {
+        if (String(error.message || '').includes('invalid_playtime_payload')) {
+          return errorResponse(res, 422, 'playtime_invalido', 'O tempo informado não passou pela validação.');
+        }
+        if (String(error.message || '').includes('player_mismatch')) {
+          return errorResponse(res, 403, 'player_mismatch', 'Esta run não pertence à conta autenticada.');
+        }
+        throw error;
+      }
+      const { data: refreshed, error: refreshError } = await supabase.from('players').select(PLAYER_FIELDS).eq('id', player.id).single();
+      if (refreshError) throw refreshError;
+      return json(res, 200, { ok: true, idempotent: Boolean(claim?.idempotent), player: await playerFromRow(refreshed) });
     }
     if (kind === 'economy-claim') {
       const player = await authenticatedPlayer(req);
