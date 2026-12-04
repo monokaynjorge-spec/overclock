@@ -8,6 +8,8 @@ const BUS_HALF_LENGTH = 36;
 const BUS_DRAW_WIDTH = 64;
 const BUS_DRAW_LENGTH = 96;
 const BUS_LOCAL_FORWARD_ANGLE = 0.72;
+const B12_RENDER_MULTIPLIER = 1.42;
+const B12_NECK_RATIO = 0.36;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function drawKiAura(ctx, time, r) {
@@ -88,6 +90,7 @@ export class Player {
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
     this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.b12PenT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
+    this.b12HealApplied = 0;
     this.akFlashT = 0; this.akRecoilT = 0;
     this.busHitCooldowns = new Map(); this.berserkHitCooldowns = new Map();
     this._berserkTarget = null; this._berserkTargetT = 0; this.stumbleT = 0;
@@ -102,13 +105,19 @@ export class Player {
     this.addWeapon(core.startWeapon);
   }
 
-  get speed() { return this.core.speed * this.speedMult * (this.superNoiajinT > 0 ? (this.core.special?.superSpeedMult || 1) : 1) * (this.diabeticT > 0 ? (this.core.special?.insulinSpeedMult || 1) : 1); }
+  get speed() { return this.core.speed * this.speedMult * (this.superNoiajinT > 0 ? (this.core.special?.superSpeedMult || 1) : 1) * (this.diabeticT > 0 ? (this.core.special?.insulinSpeedMult || 1) : 1) * (this.core.special?.ultimateType === 'b12Forget' && this.activeUltimateT > 0 ? (this.core.special?.b12SpeedMult || 1.5) : 1); }
   get magnet() { return 95 * this.magnetMult; }
   get dashing() { return this.dashT > 0; }
   get dashCdMax() { return this.core.dashCd * this.dashCdMult; }
   get fireRate() { return (1 + this.fireRateBase) * (this.oc > 0 ? 1.5 + 0.1 * (this.combo - 1) : 1) * (this.superNoiajinT > 0 ? (this.core.special?.superFireRateMult || 1) : 1); }
   get critChance() { return this.critBase + (this.oc > 0 ? 0.25 : 0); }
-  get visualExtent() { return this.busT > 0 ? Math.hypot(BUS_HALF_WIDTH, BUS_HALF_LENGTH) + 4 : this.r * PLAYER_RENDER_SCALE / 2; }
+  get b12HeadScale() { return 1 + 2 * Math.max(0, Math.min(1, this.ult)); }
+  get b12RenderExtent() {
+    const size = this.r * PLAYER_RENDER_SCALE * B12_RENDER_MULTIPLIER;
+    const neckY = -size / 2 + size * B12_NECK_RATIO;
+    return Math.max(this.r, -(neckY - size * B12_NECK_RATIO * this.b12HeadScale));
+  }
+  get visualExtent() { return this.busT > 0 ? Math.hypot(BUS_HALF_WIDTH, BUS_HALF_LENGTH) + 4 : this.core.id === 'be12' ? this.b12RenderExtent : this.r * PLAYER_RENDER_SCALE / 2; }
   get routeRadius() { return this.busT > 0 ? BUS_HALF_LENGTH : this.r; }
   get isComeGay() { return this.core.special?.ultimateType === 'comegay' && this.mentalT > 0; }
 
@@ -227,11 +236,18 @@ export class Player {
     this.ult = 0;
     const type = this.core.special?.ultimateType;
     if (type === 'b12Forget') {
-      this.b12PenT = 0.95; this.beginUltimate(this.core.special?.ultimateDuration || 0.8);
-      world.b12FlashT = 0.24;
-      world.b12Chain = { current: null, hit: new Set(), jumps: 6, timer: 0, x: this.x, y: this.y };
-      world.particles.text(this.x, this.y - this.r * 3.05, this.core.special?.ultimateText || 'CANETA DO ESQUECIMENTO', '#f4d7ff', 21);
-      world.particles.burst(this.x, this.y, '#df72ff', 38, 540, 0.62, 3.1);
+      const duration = this.core.special?.ultimateDuration || 3.8;
+      this.b12PenT = 0.95; this.b12HealApplied = 0; this.beginUltimate(duration);
+      world.b12FlashT = 1; world.b12FlashDuration = 1;
+      const stunSeconds = this.core.special?.b12StunSeconds || 3;
+      for (const enemy of world.enemies) {
+        if (!enemy.alive) continue;
+        enemy.stunnedT = Math.max(enemy.stunnedT || 0, stunSeconds);
+        enemy.vx = enemy.vy = enemy.kx = enemy.ky = 0;
+        world.particles.ring(enemy.x, enemy.y, '#f4d7ff', enemy.r * 1.8, 0.36, 3);
+      }
+      world.particles.text(this.x, this.y - this.r * 3.05, this.core.special?.ultimateText || 'DEU BRANCO!', '#ffffff', 21);
+      world.particles.burst(this.x, this.y, '#ffffff', 38, 540, 0.62, 3.1);
       world.particles.ring(this.x, this.y, '#f3c2ff', this.r * 9, 0.34, 6);
       world.camera.shake(0.42); world.audio?.shoot?.();
       return true;
@@ -324,6 +340,13 @@ export class Player {
     this.akFlashT = Math.max(0, this.akFlashT - dt); this.akRecoilT = Math.max(0, this.akRecoilT - dt);
     if (this.tileThrowT > 0) this.tileThrowT -= dt;
     if (this.activeUltimateT > 0) this.activeUltimateT = Math.max(0, this.activeUltimateT - dt);
+    if (this.core.special?.ultimateType === 'b12Forget' && this.activeUltimateDuration > 0 && this.b12HealApplied < (this.core.special?.b12Heal || 50)) {
+      const duration = this.activeUltimateDuration || 3.8;
+      const target = (this.core.special?.b12Heal || 50) * (1 - Math.max(0, this.activeUltimateT) / duration);
+      const delta = Math.max(0, target - this.b12HealApplied);
+      this.hp = Math.min(this.maxHp, this.hp + delta);
+      this.b12HealApplied += delta;
+    }
     if (this.superNoiajinT > 0) this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
     if (this.diabeticT > 0) this.diabeticT = Math.max(0, this.diabeticT - dt);
     if (this.insulinSyringeT > 0) this.insulinSyringeT = Math.max(0, this.insulinSyringeT - dt);
@@ -601,15 +624,14 @@ export class Player {
     const spriteWidth = displaySprite?.naturalWidth || displaySprite?.width || 0;
     const spriteHeight = displaySprite?.naturalHeight || displaySprite?.height || 0;
     if (this.core.id === 'be12') {
-      const size = r * PLAYER_RENDER_SCALE, headScale = 1 + Math.max(0, Math.min(1, this.ult)) * 0.55;
+      const size = r * PLAYER_RENDER_SCALE * B12_RENDER_MULTIPLIER, headScale = this.b12HeadScale;
       ctx.save(); ctx.globalAlpha = base; ctx.imageSmoothingEnabled = false;
       ctx.translate(0, -this.walkBounce); ctx.rotate(this.runLean);
       ctx.scale(this.moveDir * (this.core.defaultFacing || 1) * this.scaleX, this.scaleY);
       if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
         const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
-        // No sprite do Bê12 o rosto termina perto de 20% da altura; manter
-        // esta separação estreita faz a Ultimate ampliar a cabeça, não o tronco.
-        const bodyStart = 0.17, headEnd = 0.20;
+        // O corte fica na base da gola: cabelo, rosto, barba e queixo escalam juntos.
+        const bodyStart = B12_NECK_RATIO, headEnd = B12_NECK_RATIO;
         const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY, headH = spriteHeight * headEnd;
         ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * bodyStart, dw, dh * (1 - bodyStart));
         const scaledHeadH = dh * headEnd * headScale, neckY = -dh / 2 + dh * headEnd;
