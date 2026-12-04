@@ -234,7 +234,7 @@ export const NetworkProfile = {
     } catch { return { ok: false, message: 'Loja indisponível no momento.' }; }
   },
   async saveProfile(config, slot = 'profile1') {
-    if (!this.authenticated || !this.isBetaTester) return { ok: false, message: 'O Profile 1 está disponível apenas no modo BETA.' };
+    if (!this.authenticated) return { ok: false, message: 'Faça login para salvar o Profile 1.' };
     try {
       const response = await fetch(apiUrl('/api/player/profile'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...this.authHeaders() }, body: JSON.stringify({ slot, config }),
