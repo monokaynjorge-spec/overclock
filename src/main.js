@@ -163,6 +163,12 @@ async function startRun(requestedSelection = null) {
   }
   try {
     const runAuth = await NetworkProfile.startRun();
+    if (runAuth.rejected) {
+      NetworkProfile.logout();
+      screens.showAuth();
+      hud.toast(runAuth.message || 'Esta conta não pode iniciar uma run.');
+      return;
+    }
     world.coinRunEnabled = runAuth.ok;
     document.getElementById('coin-counter')?.classList.toggle('hidden', !world.coinRunEnabled);
     const accountBadge = document.getElementById('account-badge');
@@ -1114,5 +1120,17 @@ window.addEventListener('blur', () => pauseGame());
 
 world.loop = new GameLoop(update, render);
 screens.showMenu(startRun);
+setInterval(() => {
+  const player = world.player;
+  void NetworkProfile.sendHeartbeat({
+    state,
+    scenario: player ? (world.office.scenario?.name || '') : '',
+    wave: player ? world.wave : 0,
+    level: player ? player.level : 0,
+    kills: player ? world.kills : 0,
+    score: player ? world.score : 0,
+    elapsedSeconds: player ? Math.floor(world.time) : 0,
+  });
+}, 15000);
 world.loop.start();
 window.__rebundacia = { world, STATE, get state() { return state; } }; // depuração no console
