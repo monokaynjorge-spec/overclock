@@ -98,6 +98,7 @@ kbd{font:12px var(--mono);border:1px solid currentColor;padding:1px 6px;margin-l
 /* Level Up */
 .level-panel{max-width:920px;width:min(92vw,920px)}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;justify-content:center;margin-top:18px}
+.level-card-slot{display:flex;flex-direction:column;min-width:0;gap:7px}
 .card{position:relative;width:auto;min-height:274px;padding:14px 14px 13px;text-align:left;display:flex;flex-direction:column;gap:9px;cursor:pointer;color:var(--ink);background:linear-gradient(155deg,rgba(14,22,44,.98),rgba(7,11,24,.98));border:2px solid color-mix(in srgb,var(--c) 78%,#fff 22%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.24),0 0 14px color-mix(in srgb,var(--c) 28%,transparent);font-family:var(--font);transition:transform .14s,box-shadow .14s,background .14s}
 .card::before{content:"";position:absolute;inset:5px;pointer-events:none;border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
 .card:hover,.card:focus-visible{transform:translateY(-5px);background:linear-gradient(155deg,rgba(25,38,70,.99),rgba(8,13,29,.99));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 12px 30px rgba(0,0,0,.34),0 0 28px color-mix(in srgb,var(--c) 75%,transparent);outline:none}
@@ -111,6 +112,10 @@ kbd{font:12px var(--mono);border:1px solid currentColor;padding:1px 6px;margin-l
 .card-gain{min-height:17px;color:#fff;font-size:12px;font-weight:800;line-height:1.25}
 .card em{font-style:normal;font-size:12px;line-height:1.35;color:var(--dim);flex:1}
 .card kbd{align-self:flex-start;margin:0;padding:3px 7px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);background:rgba(0,0,0,.28);font-size:12px}
+.reroll-button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:27px;padding:3px 8px;border:1px solid rgba(0,240,255,.58);background:rgba(0,18,31,.9);color:var(--cyan);font:700 10px/1 var(--mono);letter-spacing:.08em;cursor:pointer;text-shadow:0 0 7px rgba(0,240,255,.7);transition:background .14s,border-color .14s,box-shadow .14s,transform .14s}
+.reroll-button span:first-child{font:20px/16px var(--mono)}
+.reroll-button:hover,.reroll-button:focus-visible{background:rgba(0,240,255,.16);border-color:#b4ffff;box-shadow:0 0 12px rgba(0,240,255,.45);transform:translateY(-1px);outline:none}
+.reroll-button.is-used,.reroll-button:disabled{border-color:rgba(127,147,168,.25);background:rgba(6,10,18,.72);color:#536273;cursor:not-allowed;opacity:.58;text-shadow:none;box-shadow:none;transform:none}
 .sub-key{color:var(--cyan);font-weight:700}
 @media (max-width:720px){.cards{grid-template-columns:1fr;max-width:340px;margin-inline:auto}.card{min-height:220px}.icon-frame{height:60px}.card .icon{height:48px}}
 @media (max-width:640px){.hud-left,.hud-right{min-width:0}.hud-bottom{gap:8px}.class-picker{grid-template-columns:1fr}.panel{padding:20px 12px}.nickname-form{flex-wrap:wrap}.nickname-form input{flex-basis:100%}#build-panel{top:104px;right:8px;width:142px;padding:6px}.build-slot{width:29px;height:29px}.build-icon,.build-icon .pixel-icon{width:28px;height:28px}}

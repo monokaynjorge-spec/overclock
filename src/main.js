@@ -844,13 +844,15 @@ function resolveBossProjectiles() {
 // ---------- level up ----------
 const DISABLED_ACTIVE_WEAPONS = new Set(['ak47']);
 
-function buildChoices() {
+function choiceKey(c) { return `${c.type}:${c.id}`; }
+
+function buildChoices(blocked = new Set()) {
   const p = world.player, pool = [];
   for (const w of p.weapons) if (w.level < MAX_WEAPON_LEVEL && !DISABLED_ACTIVE_WEAPONS.has(w.id)) pool.push({ type: 'upgrade', id: w.id });
   for (const id of Object.keys(WEAPONS)) if (!DISABLED_ACTIVE_WEAPONS.has(id) && !p.hasWeapon(id) && canAddWeapon(p.weapons, id)) pool.push({ type: 'new', id });
   for (const s of Object.values(PASSIVES)) if ((p.passives[s.id] || 0) < s.max) pool.push({ type: 'stat', id: s.id });
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  const out = pool.slice(0, 3);
+  const out = pool.filter((c) => !blocked.has(choiceKey(c))).slice(0, 3);
   while (out.length < 3) out.push({ type: 'heal', id: 'heal' });
   return out;
 }
@@ -921,6 +923,12 @@ function openLevelUp() {
     world.pending--;
     world.player.invuln = Math.max(world.player.invuln, 0.8);
     if (world.pending > 0) openLevelUp(); else { state = STATE.PLAYING; input.flush(); }
+  }, (i) => {
+    const blocked = new Set(choices.map(choiceKey));
+    const replacement = buildChoices(blocked).find((c) => c.type !== 'heal' || !blocked.has(choiceKey(c)));
+    if (!replacement) return null;
+    choices[i] = replacement;
+    return cardFor(replacement);
   });
 }
 
