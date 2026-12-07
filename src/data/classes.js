@@ -99,7 +99,7 @@ export const PLAYABLE_CLASSES = {
     id: 'be12', name: 'BÊ12', color: '#bd64ff',
     sprite: '/assets/characters/be12-pixel.png', iconImage: '/assets/weapons/vitamina-b12-pixel.png',
     defaultFacing: 1, splash: '/assets/characters/be12-splash.png',
-    desc: 'Dispara cápsulas de vitamina B12; a cabeça cresce conforme a Ultimate carrega.',
+    desc: 'Dispara rajadas de cápsulas de vitamina B12; ganha +1 projétil por nível e a cabeça cresce conforme a Ultimate carrega.',
     role: 'Controle / Sustentação', weaponName: 'Projéteis de Vitamina B12',
     hp: 112, speed: 250, dashCd: 1.0, dashTime: 0.17, dashSpeed: 980,
     critBase: 0.055, critMult: 2.05, startWeapon: 'vitamina_b12',
