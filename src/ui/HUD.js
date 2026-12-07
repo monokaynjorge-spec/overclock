@@ -13,6 +13,13 @@ export class HUD {
     this.toastEl = $('toast'); this.mute = $('btn-mute'); this.buildEl = $('build-panel');
     this.cache = {}; this.toastT = 0;
     this.mute.addEventListener('click', () => onMute());
+    this.buildEl?.addEventListener('click', (event) => {
+      const heading = event.target.closest?.('.build-heading');
+      if (!heading) return;
+      const expanded = this.buildEl.classList.toggle('is-expanded');
+      heading.setAttribute('aria-expanded', String(expanded));
+      heading.setAttribute('aria-label', expanded ? 'Fechar painel de aprimoramentos' : 'Abrir painel de aprimoramentos');
+    });
   }
   show(v) { this.root.classList.toggle('hidden', !v); }
   resetCache() { this.cache = {}; this.buildSignature = ''; }
@@ -28,7 +35,8 @@ export class HUD {
     const slot = (item, icon) => `<div class="build-slot" style="--c:${item.def.color}" title="${item.def.name} · nível ${item.level}"><span class="build-icon">${icon}</span><span class="build-level">${item.level >= (item.def.max || MAX_WEAPON_LEVEL) ? 'MAX' : `Lv.${item.level}`}</span></div>`;
     const weaponSlots = weapons.map((item) => slot(item, pixelIconImage(item.def.iconImage))).join('') || '<span class="build-empty">Nenhuma</span>';
     const passiveSlots = passives.map((item) => slot(item, pixelIconImage(item.def.iconImage))).join('') || '<span class="build-empty">Nenhuma</span>';
-    this.buildEl.innerHTML = `<div class="build-heading"><span>BUILD</span><small>${weapons.length + passives.length} itens</small></div><section><b>ARMAS</b><div class="build-slots">${weaponSlots}</div></section><section><b>PASSIVOS</b><div class="build-slots">${passiveSlots}</div></section>`;
+    const expanded = this.buildEl.classList.contains('is-expanded');
+    this.buildEl.innerHTML = `<button type="button" class="build-heading" aria-expanded="${expanded}" aria-label="${expanded ? 'Fechar' : 'Abrir'} painel de aprimoramentos"><span>BUILD</span><small>${weapons.length + passives.length} itens</small></button><section><b>ARMAS</b><div class="build-slots">${weaponSlots}</div></section><section><b>PASSIVOS</b><div class="build-slots">${passiveSlots}</div></section>`;
   }
   toast(text, duration = 900) {
     this.toastEl.textContent = text; this.toastEl.classList.add('show');
