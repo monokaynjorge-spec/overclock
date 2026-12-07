@@ -10,6 +10,8 @@ const BUS_DRAW_LENGTH = 96;
 const BUS_LOCAL_FORWARD_ANGLE = 0.72;
 const B12_RENDER_MULTIPLIER = 1.18;
 const B12_NECK_RATIO = 0.36;
+const B12_HEAD_CROP = { x: 34, y: 8, w: 51, h: 67 };
+const B12_HEAD_CENTER_X_RATIO = 0.473;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function drawKiAura(ctx, time, r) {
@@ -610,15 +612,20 @@ export class Player {
       ctx.scale(this.moveDir * (this.core.defaultFacing || 1) * this.scaleX, this.scaleY);
       if (displaySprite && spriteWidth > 0 && spriteHeight > 0 && displaySprite.complete !== false) {
         const ratio = spriteWidth / spriteHeight, dw = size * ratio, dh = size;
-        // O corte fica na base da gola: cabelo, rosto, barba e queixo escalam juntos.
-        const bodyStart = B12_NECK_RATIO;
-        const bodyY = spriteHeight * bodyStart, bodyH = spriteHeight - bodyY;
-        ctx.drawImage(displaySprite, 0, bodyY, spriteWidth, bodyH, -dw / 2, -dh / 2 + dh * bodyStart, dw, dh * (1 - bodyStart));
+        ctx.drawImage(displaySprite, -dw / 2, -dh / 2, dw, dh);
         const neckY = -dh / 2 + dh * B12_NECK_RATIO;
         if (this.b12HeadSprite?.complete && this.b12HeadSprite.naturalWidth) {
-          const headRatio = this.b12HeadSprite.naturalWidth / this.b12HeadSprite.naturalHeight;
-          const headH = dh * B12_NECK_RATIO * headScale, headW = headH * headRatio;
-          ctx.drawImage(this.b12HeadSprite, -headW / 2, neckY - headH, headW, headH);
+          const headH = dh * B12_NECK_RATIO * headScale;
+          const headW = headH * B12_HEAD_CROP.w / B12_HEAD_CROP.h;
+          const offsetX = dw * (B12_HEAD_CENTER_X_RATIO - 0.5);
+          const offsetY = neckY - headH;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            this.b12HeadSprite,
+            B12_HEAD_CROP.x, B12_HEAD_CROP.y, B12_HEAD_CROP.w, B12_HEAD_CROP.h,
+            offsetX - headW / 2, offsetY, headW, headH,
+          );
         }
       } else drawBe12Fallback(ctx, size);
       ctx.restore();
