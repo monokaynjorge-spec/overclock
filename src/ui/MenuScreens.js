@@ -221,6 +221,9 @@ export class MenuScreens {
         const key = el.querySelector('.movement-key'), hint = el.querySelector('.movement-hint');
         if (key) key.textContent = mode === 'cursor' ? 'Mouse' : 'WASD / Setas';
         if (hint) hint.textContent = mode === 'cursor' ? 'Mover seguindo o cursor' : 'Mover';
+        const dashKey = el.querySelector('.dash-key'), ultimateKey = el.querySelector('.ultimate-key');
+        if (dashKey) dashKey.textContent = mode === 'cursor' ? 'Botão esquerdo' : 'Espaço / Shift';
+        if (ultimateKey) ultimateKey.textContent = mode === 'cursor' ? 'Botão direito' : 'Q / E';
       };
     });
   }
@@ -294,8 +297,8 @@ export class MenuScreens {
       </div>
       <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button>${this.network.player?.role === 'admin' ? '<button type="button" class="btn admin-panel-trigger" id="btn-admin-panel" aria-expanded="false">Admin Panel</button>' : ''}</div>
       ${this.network.player?.role === 'admin' ? '<section id="admin-panel" class="admin-panel-shell hidden" aria-label="Admin Panel"></section>' : ''}
-      <div class="controls"><b class="movement-key">${controlMode === 'cursor' ? 'Mouse' : 'WASD / Setas'}</b><span class="movement-hint">${controlMode === 'cursor' ? 'Mover seguindo o cursor' : 'Mover'}</span><b>Espaço / Shift</b><span>Dash (invulnerável; raspar em inimigos ativa o Overclock)</span><b>Q / E</b><span>Ultimate</span><b>Esc / P</b><span>Pausar</span><b>M</b><span>Mudo</span></div>
-      <p class="sub control-note">No modo Cursor, o teclado também continua ativo para Dash, Ultimate, pausa e mudo.</p>
+      <div class="controls"><b class="movement-key">${controlMode === 'cursor' ? 'Mouse' : 'WASD / Setas'}</b><span class="movement-hint">${controlMode === 'cursor' ? 'Mover seguindo o cursor' : 'Mover'}</span><b class="dash-key">${controlMode === 'cursor' ? 'Botão esquerdo' : 'Espaço / Shift'}</b><span>Dash (invulnerável; raspar em inimigos ativa o Overclock)</span><b class="ultimate-key">${controlMode === 'cursor' ? 'Botão direito' : 'Q / E'}</b><span>Ultimate</span><b>Esc / P</b><span>Pausar</span><b>M</b><span>Mudo</span></div>
+      <p class="sub control-note">No modo Cursor, botão esquerdo: Dash; botão direito: Ultimate. O teclado também continua ativo.</p>
       <div class="menu-info-grid">${this._networkHtml()}${this._rankingHtml()}</div>
       ${this._audioHtml()}
       <p class="sub menu-record">Recorde: ${fmt(stats.bestTime)} · nível ${stats.bestLevel} · ${stats.bestKills} abates · ${stats.runs} runs</p>
