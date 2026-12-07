@@ -123,7 +123,7 @@ export const WEAPONS = {
     ],
   },
   pasta_termica: {
-    id: 'pasta_termica', name: 'Pasta Térmica', kind: 'ground', tag: 'Terreno', color: '#e8edf2', iconImage: '/assets/weapons/pasta-termica-pixel.png',
+    id: 'pasta_termica', name: 'Pasta Térmica', kind: 'ground', tag: 'Terreno', color: '#e8edf2', iconImage: '/assets/weapons/seringa-termica-pixel.png',
     desc: 'Cria poças enquanto você anda: inimigos ficam 25% mais lentos e recebem +15% de dano.',
     levels: [
       { damage: 0, cooldown: 0.24, radius: 38, duration: 4, slow: 0.25, amp: 0.15 },
