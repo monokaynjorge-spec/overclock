@@ -144,8 +144,8 @@ function resize() {
   // Redimensionar o canvas zera o estado do contexto: reaplicamos o filtro pixelado.
   ctx.imageSmoothingEnabled = false;
   vignetteCache.clear();
-  camera.resize(w, h);
   updateMobileClass();
+  camera.resize(w, h, document.documentElement.classList.contains('touch-device') ? 0.62 : 1);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -448,7 +448,7 @@ function spawnGroup(budget) {
   const count = def.id === 'triangle'
     ? Math.min(budget, groupCap, 3 + Math.floor(Math.random() * 3))
     : Math.min(budget, Math.random() < 0.3 ? 2 : 1);
-  const R = Math.hypot(camera.w, camera.h) / 2 + 70;
+  const R = Math.hypot(camera.worldW, camera.worldH) / 2 + 70;
   for (let tries = 0; tries < 8; tries++) {
     const a = Math.random() * TAU, x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
     if (x < 20 || y < 20 || x > ARENA.w - 20 || y > ARENA.h - 20) continue;
@@ -462,7 +462,7 @@ function spawnGroup(budget) {
 function spawnBoss(level) {
   if (world.bossesSpawned.has(level) || world.bossesDefeated.has(level) || world.activeBossLevel !== null) return false;
   const p = world.player, def = bossDefinition(level);
-  const base = Math.atan2(camera.h, camera.w), distance = Math.hypot(camera.w, camera.h) * 0.67 + 120;
+  const base = Math.atan2(camera.worldH, camera.worldW), distance = Math.hypot(camera.worldW, camera.worldH) * 0.67 + 120;
   const pad = def.radius + 18, ar = world.arena;
   let x = p.x, y = p.y, found = false;
   for (let i = 0; i < 16; i++) {
@@ -1063,7 +1063,7 @@ function render(real) {
     menuT += real;
     camera.snap(ARENA.w / 2 + Math.cos(menuT * 0.15) * 300, ARENA.h / 2 + Math.sin(menuT * 0.2) * 300);
     if (Math.random() < real * 2.5) {
-      const x = camera.x + (Math.random() - 0.5) * camera.w, y = camera.y + (Math.random() - 0.5) * camera.h;
+      const x = camera.x + (Math.random() - 0.5) * camera.worldW, y = camera.y + (Math.random() - 0.5) * camera.worldH;
       world.bgGrid.impulse(x, y, 260, 14);
       world.particles.ring(x, y, Math.random() < 0.5 ? '#00f0ff' : '#ff2bd6', 120, 0.8, 3);
     }
