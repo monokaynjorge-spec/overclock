@@ -9,13 +9,14 @@ const MOVE_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'Arr
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export class Input {
-  constructor(target = window, canvas = document.getElementById('game')) {
+  constructor(target = window, canvas = document.getElementById('game'), isGameplayActive = () => false) {
     this.down = new Set();
     this.pressed = new Set();
     this._ax = { x: 0, y: 0 };
     this._mobileAxis = { x: 0, y: 0 };
     this.controlMode = 'keyboard';
     this.canvas = canvas;
+    this.isGameplayActive = isGameplayActive;
     this.cursor = { x: 0, y: 0, inside: false, hasPosition: false };
     this._cursorWaypoint = null;
     this._routeTarget = null;
@@ -44,6 +45,27 @@ export class Input {
       this.cursor.inside = this.cursor.x >= 0 && this.cursor.y >= 0 && this.cursor.x <= rect.width && this.cursor.y <= rect.height;
       this.cursor.hasPosition = true;
     }, { passive: true });
+
+    if (this.canvas) {
+      const handleCanvasMouse = (event) => {
+        if (!this.isGameplayActive()) return;
+        event.preventDefault();
+        if (event.type !== 'mousedown' || this.controlMode !== 'cursor') return;
+        if (event.button === 0) this.press('dash');
+        else if (event.button === 2) this.press('ultimate');
+      };
+      for (const type of ['mousedown', 'click', 'dblclick', 'contextmenu']) {
+        this.canvas.addEventListener(type, handleCanvasMouse);
+      }
+    }
+
+    const doc = target.document || document;
+    const preventGameplayZoom = (event) => {
+      if (event.target?.closest?.('#game, #hud, #mobile-controls')) event.preventDefault();
+    };
+    for (const type of ['gesturestart', 'gesturechange', 'dblclick']) {
+      doc.addEventListener(type, preventGameplayZoom, { capture: true, passive: false });
+    }
   }
 
   setControlMode(mode) {
