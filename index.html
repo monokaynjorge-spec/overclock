@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>A REBUNDACIA</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -39,6 +39,16 @@
   </div>
 
   <div id="screens"></div>
+  <div id="mobile-controls" aria-label="Controles virtuais de gameplay">
+    <div class="mobile-joystick" data-mobile-joystick aria-label="Joystick virtual">
+      <span class="mobile-joystick-ring"></span>
+      <span class="mobile-joystick-stick" data-mobile-stick></span>
+    </div>
+    <div class="mobile-actions">
+      <button class="mobile-action dash-action" data-mobile-action="dash" type="button" aria-label="Dash"><b>DASH</b><small>↯</small></button>
+      <button class="mobile-action ultimate-action" data-mobile-action="ultimate" type="button" aria-label="Ultimate"><b>ULT</b><small>Q</small></button>
+    </div>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
