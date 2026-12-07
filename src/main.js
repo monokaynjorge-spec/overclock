@@ -72,9 +72,9 @@ function averagePlayerLevel() {
 
 const hud = new HUD(() => toggleMute());
 const screensRoot = document.getElementById('screens');
-const screens = new MenuScreens(screensRoot, audio, save, CORES, input, music);
+const screens = new MenuScreens(screensRoot, audio, save, CORES, input, music, () => resize());
 const levelModal = new LevelUpModal(screensRoot);
-const mobileControls = new MobileControls(input, () => ({ active: state === STATE.PLAYING, player: world.player }));
+const mobileControls = new MobileControls(input, () => ({ active: state === STATE.PLAYING && isMobileMode(), player: world.player }));
 hud.setMuted(audio.muted);
 
 function toggleMute() {
@@ -132,9 +132,14 @@ function compact(list, keep) {
 
 // ---------- canvas ----------
 let dpr = 1;
+function isMobileMode() { return document.documentElement.classList.contains('mobile-mode'); }
 function updateMobileClass() {
   const touch = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
-  document.documentElement.classList.toggle('touch-device', Boolean(touch && Math.min(window.innerWidth, window.innerHeight) <= 900));
+  const preference = save.data.settings.deviceMode === 'desktop' || save.data.settings.deviceMode === 'mobile' ? save.data.settings.deviceMode : 'auto';
+  const compactTouchViewport = touch && Math.min(window.innerWidth, window.innerHeight) <= 900;
+  const mobile = preference === 'mobile' || (preference === 'auto' && (window.innerWidth <= 720 || compactTouchViewport));
+  document.documentElement.classList.toggle('mobile-mode', mobile);
+  document.documentElement.classList.toggle('touch-device', Boolean(mobile && touch));
 }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -145,7 +150,7 @@ function resize() {
   ctx.imageSmoothingEnabled = false;
   vignetteCache.clear();
   updateMobileClass();
-  camera.resize(w, h, document.documentElement.classList.contains('touch-device') ? 0.62 : 1);
+  camera.resize(w, h, isMobileMode() ? 0.62 : 1);
 }
 window.addEventListener('resize', resize);
 resize();

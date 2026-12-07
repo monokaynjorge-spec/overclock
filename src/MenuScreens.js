@@ -62,13 +62,14 @@ function weaponEffect(stats, previous = null) {
 }
 
 export class MenuScreens {
-  constructor(root, audio, save, cores, input = null, music = null) {
+  constructor(root, audio, save, cores, input = null, music = null, onDeviceModeChange = null) {
     this.root = root;
     this.audio = audio;
     this.save = save;
     this.cores = cores;
     this.input = input;
     this.music = music;
+    this.onDeviceModeChange = onDeviceModeChange;
     this.selectedId = Object.keys(cores)[0];
     this.profileOpen = false;
     this._menuPlay = null;
@@ -225,6 +226,20 @@ export class MenuScreens {
     });
   }
 
+  _bindDeviceMode(el) {
+    const radios = el.querySelectorAll('input[name="device-mode"]');
+    radios.forEach((radio) => {
+      radio.onchange = () => {
+        if (!radio.checked) return;
+        const mode = ['desktop', 'mobile'].includes(radio.value) ? radio.value : 'auto';
+        this.save.data.settings.deviceMode = mode;
+        this.save.save();
+        el.querySelectorAll('.device-mode .control-option').forEach((label) => label.classList.toggle('selected', Boolean(label.querySelector('input')?.checked)));
+        this.onDeviceModeChange?.(mode);
+      };
+    });
+  }
+
   async _refreshRanking() {
     await Promise.all([this.network.loadRanking(), this.network.loadPlaytimeRanking()]);
     const content = this.root.querySelector('.ranking-content');
@@ -275,6 +290,7 @@ export class MenuScreens {
     const core = this.cores[this.selectedId] || Object.values(this.cores)[0];
     const stats = this.save.data.stats;
     const controlMode = this.save.data.settings.controlMode === 'cursor' ? 'cursor' : 'keyboard';
+    const deviceMode = ['desktop', 'mobile'].includes(this.save.data.settings.deviceMode) ? this.save.data.settings.deviceMode : 'auto';
     this.input?.setControlMode(controlMode);
     this.hideAll();
     this.menu.classList.add('menu-screen');
@@ -286,10 +302,17 @@ export class MenuScreens {
       <div class="class-picker">${Object.values(this.cores).map((item) => { const name = characterName(item.name); return `<div class="core-card-wrap"><button class="core-card ${item.id === core.id ? 'selected' : ''}" data-core="${item.id}" style="--c:${item.color}">${item.splash ? `<img class="core-splash" src="${item.splash}" alt="Splashart de ${esc(name)}">` : ''}<div class="core-copy"><strong class="character-name">${esc(name)}</strong><small>${esc(item.role)}</small><span class="character-weapon">${esc(item.weaponName)} · Ultimate: ${esc(item.ultimate)}</span></div></button>${item.id === core.id ? `<button type="button" class="profile-expand ${this.profileOpen ? 'is-open' : ''}" id="btn-profile" aria-expanded="${this.profileOpen ? 'true' : 'false'}" aria-label="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}" title="${this.profileOpen ? 'Fechar perfil' : 'Expandir perfil'}">⤢</button>` : ''}</div>`; }).join('')}</div>
       ${this._profileHtml(core)}
       <div class="menu-options">
-        <fieldset class="control-mode"><legend>Modo de Controle</legend>
-          <label class="control-option ${controlMode === 'keyboard' ? 'selected' : ''}"><input type="radio" name="control-mode" value="keyboard" ${controlMode === 'keyboard' ? 'checked' : ''}><span><b>Teclado</b><small>WASD / Setas</small></span></label>
-          <label class="control-option ${controlMode === 'cursor' ? 'selected' : ''}"><input type="radio" name="control-mode" value="cursor" ${controlMode === 'cursor' ? 'checked' : ''}><span><b>Cursor</b><small>Mouse</small></span></label>
-        </fieldset>
+        <div class="menu-control-stack">
+          <fieldset class="control-mode device-mode"><legend>Controle</legend>
+            <label class="control-option ${deviceMode === 'auto' ? 'selected' : ''}"><input type="radio" name="device-mode" value="auto" ${deviceMode === 'auto' ? 'checked' : ''}><span><b>Auto</b></span></label>
+            <label class="control-option ${deviceMode === 'desktop' ? 'selected' : ''}"><input type="radio" name="device-mode" value="desktop" ${deviceMode === 'desktop' ? 'checked' : ''}><span><b>Desktop</b></span></label>
+            <label class="control-option ${deviceMode === 'mobile' ? 'selected' : ''}"><input type="radio" name="device-mode" value="mobile" ${deviceMode === 'mobile' ? 'checked' : ''}><span><b>Mobile</b></span></label>
+          </fieldset>
+          <fieldset class="control-mode movement-mode"><legend>Movimento</legend>
+            <label class="control-option ${controlMode === 'keyboard' ? 'selected' : ''}"><input type="radio" name="control-mode" value="keyboard" ${controlMode === 'keyboard' ? 'checked' : ''}><span><b>Teclado</b><small>WASD / Setas</small></span></label>
+            <label class="control-option ${controlMode === 'cursor' ? 'selected' : ''}"><input type="radio" name="control-mode" value="cursor" ${controlMode === 'cursor' ? 'checked' : ''}><span><b>Cursor</b><small>Mouse</small></span></label>
+          </fieldset>
+        </div>
         ${this._musicHtml()}
       </div>
       <div class="menu-actions"><button class="btn primary" id="btn-play">Iniciar run <kbd>Enter</kbd></button>${this.network.player?.role === 'admin' ? '<button type="button" class="btn admin-panel-trigger" id="btn-admin-panel" aria-expanded="false">Admin Panel</button>' : ''}</div>
@@ -318,7 +341,9 @@ export class MenuScreens {
     this._bindMusic(this.menu);
     this.menu.querySelectorAll('.logout').forEach((button) => button.addEventListener('click', () => { this.network.logout(); this.showAuth(); }));
     this._bindControlMode(this.menu);
+    this._bindDeviceMode(this.menu);
     this.menu.classList.remove('hidden');
+    this.onDeviceModeChange?.(deviceMode);
   }
 
   showPause(onResume, onMenu, player = null) {
