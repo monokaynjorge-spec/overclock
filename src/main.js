@@ -33,6 +33,7 @@ let state = STATE.MENU;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const c4Sprite = new Image(); c4Sprite.src = '/assets/weapons/c4-shauy-pixel.png';
+const thermalPuddleSprite = new Image(); thermalPuddleSprite.src = '/assets/weapons/pasta-termica-pixel.png';
 const input = new Input(window, canvas);
 const camera = new Camera();
 camera.setBounds(-120, -120, ARENA.w + 120, ARENA.h + 120);
@@ -119,7 +120,6 @@ function boltSprite(color) {
   return sprite;
 }
 const vignetteCache = new Map();
-const puddleGradientCache = new Map();
 /** Compacta arrays no lugar, sem criar um novo array a cada subpasso. */
 function compact(list, keep) {
   let write = 0;
@@ -653,15 +653,9 @@ function updateSpecialEffects(dt) {
 function drawSpecialEffects(ctx, cam) {
   for (const puddle of world.thermalPuddles) {
     if (!cam.inView(puddle.x, puddle.y, puddle.radius + 8)) continue;
-    const alpha = Math.min(0.72, puddle.life / 1.1); ctx.save(); ctx.translate(puddle.x, puddle.y); ctx.globalAlpha = alpha;
-    let g = puddleGradientCache.get(puddle.radius);
-    if (!g) {
-      g = ctx.createRadialGradient(0, 0, 3, 0, 0, puddle.radius); g.addColorStop(0, '#ffffff'); g.addColorStop(0.72, '#cbd5df'); g.addColorStop(1, 'rgba(174,188,201,0.08)');
-      if (puddleGradientCache.size > 16) puddleGradientCache.clear();
-      puddleGradientCache.set(puddle.radius, g);
-    }
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(0, 0, puddle.radius, puddle.radius * 0.62, Math.sin(puddle.x) * 0.3, 0, TAU); ctx.fill(); ctx.strokeStyle = '#f5fbff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    const alpha = Math.min(0.78, puddle.life / 1.1); ctx.save(); ctx.translate(puddle.x, puddle.y); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
+    const size = puddle.radius * 2.25; const turn = ((puddle.x * 0.013 + puddle.y * 0.017) % 6.28) - 3.14;
+    ctx.rotate(turn); ctx.drawImage(thermalPuddleSprite, -size / 2, -size / 2, size, size); ctx.restore();
   }
   for (const pulse of world.routerPulses) {
     if (!cam.inView(pulse.x, pulse.y, pulse.radius + 20)) continue;
