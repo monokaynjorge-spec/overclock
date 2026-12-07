@@ -13,23 +13,30 @@
     <div id="ultimate-warning" aria-hidden="true"></div>
     <div id="xpbar"><div id="xpfill"></div></div>
     <div class="hud-top">
-      <div class="hud-left">
-        <div class="bar hp"><div id="hpfill" class="fill"></div><span id="hptext"></span></div>
+      <div class="hud-primary-row">
+        <div class="hud-left">
+          <div class="bar hp"><div id="hpfill" class="fill"></div><span id="hptext"></span></div>
+        </div>
+        <div class="hud-right">
+          <div id="account-badge" class="account-badge" aria-label="Conta autenticada"></div>
+          <button id="btn-mute" title="Mudo (M)">🔊</button>
+          <button class="mobile-pause" data-mobile-action="pause" type="button" aria-label="Pausar jogo" title="Pausar (Esc / P)">||</button>
+          <div id="debug"></div>
+        </div>
+      </div>
+      <div class="hud-secondary-row">
+        <div class="hud-clock-slot">
+          <div id="timer" aria-label="Tempo da run">00:00</div>
+        </div>
+        <div class="hud-run-counters">
+          <div id="coin-counter" aria-label="Moedas coletadas nesta run"><img class="coin-icon coin-icon-hud" src="/assets/custom/coin-gold.png" alt="" aria-hidden="true"><b id="coins">0</b></div>
+          <div id="score-counter" aria-label="Pontuação da run"><span>SCORE</span><b id="score">0</b></div>
+        </div>
+      </div>
+      <div class="hud-meta-row">
         <div class="meta">Nível <b id="lvl">1</b> &nbsp; Abates <b id="kills">0</b> &nbsp; <b id="wave">Parte 1 · Wave 1</b></div>
+        <div id="ultimate-timer" class="hidden" aria-live="polite"></div>
       </div>
-      <div class="hud-right">
-        <div id="account-badge" class="account-badge" aria-label="Conta autenticada"></div>
-        <button id="btn-mute" title="Mudo (M)">🔊</button>
-        <div id="debug"></div>
-      </div>
-    </div>
-    <div class="hud-run-counters">
-      <div id="coin-counter" aria-label="Moedas coletadas nesta run"><img class="coin-icon coin-icon-hud" src="/assets/custom/coin-gold.png" alt="" aria-hidden="true"><b id="coins">0</b></div>
-      <div id="score-counter" aria-label="Pontuação da run"><span>SCORE</span><b id="score">0</b></div>
-    </div>
-    <div class="hud-clock-slot">
-      <div id="timer" aria-label="Tempo da run">00:00</div>
-      <div id="ultimate-timer" class="hidden" aria-live="polite"></div>
     </div>
     <aside id="build-panel" aria-label="Build atual da run"></aside>
     <div class="hud-bottom">
@@ -42,7 +49,6 @@
 
   <div id="screens"></div>
   <div id="mobile-controls" aria-label="Controles virtuais de gameplay">
-    <button class="mobile-pause" data-mobile-action="pause" type="button" aria-label="Pausar jogo" title="Pausar (Esc / P)">||</button>
     <div class="mobile-joystick" data-mobile-joystick aria-label="Joystick virtual">
       <span class="mobile-joystick-ring"></span>
       <span class="mobile-joystick-stick" data-mobile-stick></span>
