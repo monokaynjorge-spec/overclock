@@ -13,6 +13,7 @@ export class Input {
     this.down = new Set();
     this.pressed = new Set();
     this._ax = { x: 0, y: 0 };
+    this._mobileAxis = { x: 0, y: 0 };
     this.controlMode = 'keyboard';
     this.canvas = canvas;
     this.cursor = { x: 0, y: 0, inside: false, hasPosition: false };
@@ -54,9 +55,20 @@ export class Input {
     for (const code of MOVE_CODES) this.down.delete(code);
   }
 
+  setMobileAxis(x, y) {
+    this._mobileAxis.x = clamp(Number(x) || 0, -1, 1);
+    this._mobileAxis.y = clamp(Number(y) || 0, -1, 1);
+  }
+
+  press(action) { if (ACTIONS[action]) this.pressed.add(action); }
+
   isDown(...codes) { return codes.some((c) => this.down.has(c)); }
 
   axis(player = null, camera = null, office = null, dt = 1 / 60) {
+    if (Math.abs(this._mobileAxis.x) > 0.001 || Math.abs(this._mobileAxis.y) > 0.001) {
+      this._ax.x = this._mobileAxis.x; this._ax.y = this._mobileAxis.y;
+      return this._ax;
+    }
     if (this.controlMode !== 'cursor') {
       let x = 0, y = 0;
       if (this.isDown('KeyA', 'ArrowLeft')) x -= 1;
