@@ -5,19 +5,21 @@ export class MobileControls {
     this.input = input;
     this.getState = getState;
     this.root = document.getElementById('mobile-controls');
+    this.canvas = document.getElementById('game');
     this.joystick = this.root?.querySelector('[data-mobile-joystick]');
     this.stick = this.root?.querySelector('[data-mobile-stick]');
     this.dash = this.root?.querySelector('[data-mobile-action="dash"]');
     this.ultimate = this.root?.querySelector('[data-mobile-action="ultimate"]');
-    this.pause = this.root?.querySelector('[data-mobile-action="pause"]');
+    this.pause = document.querySelector('[data-mobile-action="pause"]');
     this.pointerId = null;
     this.origin = { x: 0, y: 0 };
     this.radius = 48;
-    if (!this.root || !this.joystick) return;
-    this.joystick.addEventListener('pointerdown', (event) => this._startJoystick(event));
-    this.joystick.addEventListener('pointermove', (event) => this._moveJoystick(event));
-    this.joystick.addEventListener('pointerup', (event) => this._endJoystick(event));
-    this.joystick.addEventListener('pointercancel', (event) => this._endJoystick(event));
+    if (!this.root || !this.joystick || !this.canvas) return;
+    this.canvas.addEventListener('pointerdown', (event) => this._startJoystick(event));
+    this.canvas.addEventListener('pointermove', (event) => this._moveJoystick(event));
+    this.canvas.addEventListener('pointerup', (event) => this._endJoystick(event));
+    this.canvas.addEventListener('pointercancel', (event) => this._endJoystick(event));
+    this.canvas.addEventListener('lostpointercapture', (event) => this._endJoystick(event));
     this._bindAction(this.dash, 'dash');
     this._bindAction(this.ultimate, 'ultimate');
     this._bindAction(this.pause, 'pause');
@@ -39,19 +41,38 @@ export class MobileControls {
     button.addEventListener('pointercancel', release);
   }
 
+  _isBlockedPoint(x, y) {
+    const blockers = [
+      '#xpbar', '.hud-top', '.bar.hp', '.meta', '.hud-right', '.hud-run-counters',
+      '#timer', '#ultimate-timer', '#coin-counter', '#score-counter',
+      '.hud-bottom', '#build-panel', '.mobile-actions', '.mobile-pause', '#btn-mute',
+    ];
+    for (const selector of blockers) {
+      for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
+      }
+    }
+    return false;
+  }
+
   _startJoystick(event) {
-    if (this.pointerId !== null) return;
+    if (event.pointerType === 'mouse' || this.pointerId !== null || !this.getState().active || this._isBlockedPoint(event.clientX, event.clientY)) return;
     event.preventDefault(); event.stopPropagation();
     this.pointerId = event.pointerId;
-    this.joystick.setPointerCapture?.(event.pointerId);
+    this.origin.x = event.clientX;
+    this.origin.y = event.clientY;
+    this.joystick.style.left = `${event.clientX}px`;
+    this.joystick.style.top = `${event.clientY}px`;
+    this.joystick.classList.add('is-active');
     const rect = this.joystick.getBoundingClientRect();
-    this.origin.x = rect.left + rect.width / 2;
-    this.origin.y = rect.top + rect.height / 2;
+    this.radius = Math.max(20, rect.width / 2 - 18);
+    this.canvas.setPointerCapture?.(event.pointerId);
     this._moveJoystick(event);
   }
 
   _moveJoystick(event) {
-    if (event.pointerId !== this.pointerId) return;
+    if (event.pointerId !== this.pointerId || !this.getState().active) return;
     event.preventDefault();
     const dx = event.clientX - this.origin.x;
     const dy = event.clientY - this.origin.y;
@@ -64,16 +85,17 @@ export class MobileControls {
     const normalized = magnitude <= deadzone ? 0 : clamp((magnitude - deadzone) / (1 - deadzone), 0, 1);
     this.input.setMobileAxis(nx * normalized, ny * normalized);
     if (this.stick) this.stick.style.transform = `translate(${nx * limited}px, ${ny * limited}px)`;
-    this.joystick.classList.toggle('is-active', normalized > 0);
   }
 
   _endJoystick(event) {
     if (event.pointerId !== this.pointerId) return;
-    event.preventDefault();
+    if (event.cancelable) event.preventDefault();
     this.pointerId = null;
     this.input.setMobileAxis(0, 0);
     this.joystick.classList.remove('is-active');
     if (this.stick) this.stick.style.transform = 'translate(0, 0)';
+    this.joystick.style.left = '';
+    this.joystick.style.top = '';
   }
 
   update() {
@@ -82,9 +104,12 @@ export class MobileControls {
     this.root.classList.toggle('is-visible', Boolean(active));
     if (!active) {
       if (this.pointerId !== null) {
+        const pointerId = this.pointerId;
         this.pointerId = null;
+        if (this.canvas?.hasPointerCapture?.(pointerId)) this.canvas.releasePointerCapture(pointerId);
         this.input.setMobileAxis(0, 0);
         this.joystick?.classList.remove('is-active');
+        if (this.joystick) { this.joystick.style.left = ''; this.joystick.style.top = ''; }
         if (this.stick) this.stick.style.transform = 'translate(0, 0)';
       }
       this.dash?.classList.remove('is-pressed');
