@@ -562,3 +562,216 @@ html.mobile-mode .reroll-button svg{width:18px;height:18px}
 .accessory-swatch { position:relative; display:block; width:70px; height:76px; image-rendering:pixelated; background:linear-gradient(180deg,rgba(16,26,43,.85),rgba(4,8,18,.3)); }
 .accessory-swatch.accessory_visor::before { content:""; position:absolute; left:15px; top:31px; width:40px; height:10px; background:#18d8ec; border:3px solid #06131d; box-shadow:0 3px 0 #08798b; }
 .accessory-swatch.accessory_goggles::before { content:""; position:absolute; left:14px; top:30px; width:13px; height:13px; background:#ffd966; border:3px solid #111827; box-shadow:17px 0 0 -3px #ffd966,17px 0 0 0 #111827,13px 4px 0 -1px #111827; }
+
+
+/* Ajustes por orientação para gameplay Mobile; o layout Desktop permanece inalterado. */
+@media (orientation: portrait) {
+  html.mobile-mode .level-up-screen {
+    align-items: stretch;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  html.mobile-mode .level-panel {
+    flex: 0 0 auto;
+    width: 100%;
+    margin: auto;
+  }
+  html.mobile-mode .level-panel h2 {
+    margin: 0 0 3px;
+    font-size: clamp(18px, 4.5vw, 25px);
+    line-height: 1.05;
+  }
+  html.mobile-mode .level-panel .sub {
+    margin: 0 0 clamp(6px, 1.4vh, 12px);
+    font-size: clamp(10px, 2.5vw, 13px);
+    line-height: 1.2;
+  }
+  html.mobile-mode .cards {
+    width: 100%;
+    gap: clamp(4px, 1.3vw, 8px);
+    align-items: stretch;
+  }
+  html.mobile-mode .level-card-slot {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: clamp(4px, .8vh, 7px);
+  }
+  html.mobile-mode .card {
+    width: 100%;
+    height: auto;
+    min-height: clamp(190px, 30vh, 230px);
+    max-height: clamp(210px, 40vh, 300px);
+    padding: clamp(7px, 1.8vw, 12px) clamp(4px, 1.1vw, 8px);
+    grid-template-rows: auto auto auto auto minmax(30px, 1fr) auto;
+    gap: clamp(3px, .8vh, 7px);
+  }
+  html.mobile-mode .card-top { flex-direction: column; gap: 3px; }
+  html.mobile-mode .card .tag,
+  html.mobile-mode .level-badge { font-size: clamp(7px, 1.8vw, 9px); }
+  html.mobile-mode .level-badge { padding: 3px 4px; }
+  html.mobile-mode .card .icon-frame { width: clamp(42px, 13vw, 66px); height: clamp(42px, 13vw, 66px); }
+  html.mobile-mode .card .icon,
+  html.mobile-mode .card .icon .pixel-icon { width: clamp(32px, 10vw, 52px); height: clamp(32px, 10vw, 52px); flex-basis: clamp(32px, 10vw, 52px); }
+  html.mobile-mode .card strong { font-size: clamp(10px, 2.7vw, 14px); line-height: 1.08; overflow-wrap: anywhere; }
+  html.mobile-mode .card-gain { font-size: clamp(8px, 2vw, 10px); line-height: 1.15; overflow-wrap: anywhere; }
+  html.mobile-mode .card em { font-size: clamp(8px, 2vw, 10px); line-height: 1.18; overflow-wrap: anywhere; }
+  html.mobile-mode .card kbd { padding: 2px 5px; font-size: 9px; }
+  html.mobile-mode .reroll-button { width: 30px; height: 30px; flex: 0 0 30px; }
+  html.mobile-mode .reroll-button svg { width: 17px; height: 17px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  html.mobile-mode #hud { --mobile-safe-bottom: 100px; }
+  html.mobile-mode .hud-top {
+    top: max(4px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+  html.mobile-mode .hud-left { width: 42vw; max-width: 42vw; min-width: 0; gap: 2px; }
+  html.mobile-mode .hud-right { width: 32vw; max-width: 32vw; min-width: 0; gap: 2px; padding-right: 40px; }
+  html.mobile-mode .bar.hp { height: 12px; }
+  html.mobile-mode .bar.hp span { font-size: 9px; }
+  html.mobile-mode .meta {
+    max-width: 100%;
+    margin-top: 2px;
+    padding: 2px 4px;
+    font-size: clamp(7px, 1.45vh, 9px);
+    line-height: 1.12;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html.mobile-mode .account-badge { max-width: 100%; padding: 2px 4px; font-size: 8px; }
+  html.mobile-mode .hud-right #debug { display: none; }
+  html.mobile-mode #btn-mute { padding: 2px 5px; font-size: 12px; }
+  html.mobile-mode .hud-run-counters { top: calc(max(4px, env(safe-area-inset-top)) + 43px); left: max(8px, env(safe-area-inset-left)); gap: 5px; }
+  html.mobile-mode #coin-counter { gap: 3px; padding: 2px 4px; font-size: 11px; }
+  html.mobile-mode .coin-icon-hud { width: 17px; height: 13px; }
+  html.mobile-mode #score-counter { min-width: 82px; padding: 2px 5px; gap: 1px; border-width: 1px; }
+  html.mobile-mode #score-counter span { font-size: 7px; }
+  html.mobile-mode #score-counter b { font-size: 15px; }
+  html.mobile-mode #timer {
+    top: max(4px, env(safe-area-inset-top));
+    min-width: 0;
+    width: clamp(76px, 13vw, 100px);
+    padding: 3px 5px;
+    font-size: clamp(16px, 4vh, 20px);
+    line-height: 1.1;
+  }
+  html.mobile-mode #ultimate-timer {
+    top: calc(max(30px, env(safe-area-inset-top) + 27px));
+    max-width: 46vw;
+    padding: 2px 5px;
+    font-size: clamp(10px, 2.4vh, 13px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html.mobile-mode .mobile-pause {
+    top: max(4px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    width: 32px;
+    height: 28px;
+    font-size: 15px;
+  }
+  html.mobile-mode .hud-bottom {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    width: min(420px, 76vw);
+    gap: 5px;
+  }
+  html.mobile-mode .gauge { gap: 2px; padding: 3px 4px; }
+  html.mobile-mode .gauge label { font-size: 8px; line-height: 1.05; }
+  html.mobile-mode .gauge .bar.small { height: 6px; }
+  html.mobile-mode .mobile-joystick {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: clamp(64px, 20vh, 92px);
+    height: clamp(64px, 20vh, 92px);
+  }
+  html.mobile-mode .mobile-joystick-ring { inset: 10px; }
+  html.mobile-mode .mobile-joystick-stick { width: 38px; height: 38px; }
+  html.mobile-mode .mobile-actions {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  html.mobile-mode .mobile-action {
+    width: clamp(48px, 15vh, 62px);
+    height: clamp(48px, 15vh, 62px);
+    gap: 1px;
+    border-radius: 10px;
+    font-size: 9px;
+  }
+  html.mobile-mode .mobile-action small { font-size: 15px; }
+  html.mobile-mode #build-panel:not(.is-expanded) {
+    top: 50%;
+    right: max(4px, env(safe-area-inset-right));
+    width: 25px;
+    max-width: 25px;
+    max-height: min(100px, 22vh);
+    padding: 2px;
+    transform: translateY(-50%);
+  }
+  html.mobile-mode #build-panel:not(.is-expanded) .build-heading { min-height: 52px; gap: 2px; padding: 3px 1px; font-size: 8px; }
+  html.mobile-mode #build-panel.is-expanded {
+    top: calc(max(42px, env(safe-area-inset-top) + 38px));
+    right: max(6px, env(safe-area-inset-right));
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    width: min(126px, 23vw);
+    max-height: none;
+    padding: 4px;
+    transform: none;
+    overflow: auto;
+  }
+  html.mobile-mode #build-panel.is-expanded .build-heading { margin-bottom: 3px; padding: 1px 0 3px; font-size: 8px; }
+  html.mobile-mode #build-panel.is-expanded section + section { margin-top: 4px; }
+  html.mobile-mode #build-panel.is-expanded section > b { margin-bottom: 2px; font-size: 7px; }
+  html.mobile-mode #build-panel.is-expanded .build-slots { gap: 2px; }
+  html.mobile-mode #build-panel.is-expanded .build-slot { width: 23px; height: 23px; }
+  html.mobile-mode #build-panel.is-expanded .build-icon,
+  html.mobile-mode #build-panel.is-expanded .build-icon .pixel-icon { width: 21px; height: 21px; }
+  html.mobile-mode #build-panel.is-expanded .build-level { font-size: 6px; }
+  html.mobile-mode .level-up-screen {
+    z-index: 30;
+    align-items: stretch;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  html.mobile-mode .level-panel { flex: 0 0 auto; width: 100%; max-width: 100%; margin: auto; }
+  html.mobile-mode .level-panel h2 { margin: 0 0 2px; font-size: clamp(16px, 4vh, 22px); line-height: 1.05; }
+  html.mobile-mode .level-panel .sub { margin: 0 0 5px; font-size: clamp(9px, 2.2vh, 11px); line-height: 1.1; }
+  html.mobile-mode .cards { width: 100%; gap: clamp(4px, 1vw, 9px); align-items: stretch; }
+  html.mobile-mode .level-card-slot { flex: 1 1 0; min-width: 0; gap: 4px; }
+  html.mobile-mode .card {
+    width: 100%;
+    height: clamp(168px, 62vh, 300px);
+    min-height: 0;
+    max-height: 68vh;
+    padding: 6px 5px;
+    grid-template-rows: auto auto auto auto minmax(24px, 1fr) auto;
+    gap: clamp(2px, .8vh, 5px);
+  }
+  html.mobile-mode .card-top { flex-direction: column; gap: 2px; padding: 0; }
+  html.mobile-mode .card .tag { font-size: clamp(7px, 1.4vh, 9px); line-height: 1.05; }
+  html.mobile-mode .level-badge { padding: 2px 3px; font-size: 7px; }
+  html.mobile-mode .card .icon-frame { width: clamp(34px, 9vh, 48px); height: clamp(34px, 9vh, 48px); }
+  html.mobile-mode .card .icon,
+  html.mobile-mode .card .icon .pixel-icon { width: clamp(28px, 7vh, 38px); height: clamp(28px, 7vh, 38px); flex-basis: clamp(28px, 7vh, 38px); }
+  html.mobile-mode .card strong { font-size: clamp(10px, 2.5vh, 13px); line-height: 1.05; overflow-wrap: anywhere; }
+  html.mobile-mode .card-gain { font-size: clamp(8px, 1.8vh, 10px); line-height: 1.08; overflow-wrap: anywhere; }
+  html.mobile-mode .card em { font-size: clamp(8px, 1.7vh, 10px); line-height: 1.14; overflow-wrap: anywhere; }
+  html.mobile-mode .card kbd { padding: 2px 4px; font-size: 8px; }
+  html.mobile-mode .reroll-button { width: 26px; height: 26px; flex: 0 0 26px; }
+  html.mobile-mode .reroll-button svg { width: 15px; height: 15px; }
+  html.mobile-mode body:has(.level-up-screen:not(.hidden)) #mobile-controls,
+  html.mobile-mode body:has(.level-up-screen:not(.hidden)) #hud { visibility: hidden; }
+}
+
+
+/* A escolha de level-up ocupa uma camada limpa em qualquer orientação Mobile. */
+html.mobile-mode .level-up-screen { z-index: 30; }
+html.mobile-mode body:has(.level-up-screen:not(.hidden)) #mobile-controls,
+html.mobile-mode body:has(.level-up-screen:not(.hidden)) #hud { visibility: hidden; }
