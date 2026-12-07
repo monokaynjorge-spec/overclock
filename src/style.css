@@ -775,3 +775,115 @@ html.mobile-mode .reroll-button svg{width:18px;height:18px}
 html.mobile-mode .level-up-screen { z-index: 30; }
 html.mobile-mode body:has(.level-up-screen:not(.hidden)) #mobile-controls,
 html.mobile-mode body:has(.level-up-screen:not(.hidden)) #hud { visibility: hidden; }
+
+
+/* HUD Mobile em landscape curto: gauges no vão dos controles e topo em três zonas. */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.mobile-mode {
+    --landscape-stick-size: clamp(64px, 20vh, 92px);
+    --landscape-action-size: clamp(48px, 15vh, 62px);
+    --landscape-gauge-left: calc(max(8px, env(safe-area-inset-left)) + var(--landscape-stick-size) + 12px);
+    --landscape-gauge-right: calc(max(8px, env(safe-area-inset-right)) + var(--landscape-action-size) + var(--landscape-action-size) + 18px);
+  }
+  html.mobile-mode .hud-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(96px, 18vw, 120px) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+  }
+  html.mobile-mode .hud-left {
+    grid-column: 1;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    gap: 2px;
+  }
+  html.mobile-mode .hud-right {
+    grid-column: 3;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    gap: 2px;
+    padding-right: 38px;
+  }
+  html.mobile-mode .bar.hp { height: 11px; }
+  html.mobile-mode .bar.hp span { font-size: 8px; }
+  html.mobile-mode .meta {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 2px;
+    padding: 2px 3px;
+    font-size: clamp(7px, 1.35vh, 8px);
+    line-height: 1.08;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html.mobile-mode .account-badge {
+    max-width: 100%;
+    padding: 2px 4px;
+    font-size: 8px;
+  }
+  html.mobile-mode #btn-mute { padding: 2px 5px; font-size: 12px; }
+  html.mobile-mode #timer {
+    top: max(4px, env(safe-area-inset-top));
+    left: 50%;
+    width: clamp(76px, 16vw, 108px);
+    min-width: 0;
+    padding: 2px 4px;
+    font-size: clamp(14px, 3.7vh, 18px);
+    line-height: 1.08;
+    letter-spacing: .04em;
+  }
+  html.mobile-mode #ultimate-timer {
+    top: max(32px, calc(env(safe-area-inset-top) + 28px));
+    left: 50%;
+    width: clamp(96px, 18vw, 120px);
+    max-width: calc(100vw - 16px);
+    padding: 2px 4px;
+    font-size: clamp(8px, 1.8vh, 10px);
+    line-height: 1.1;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html.mobile-mode .hud-run-counters {
+    top: calc(max(4px, env(safe-area-inset-top)) + 49px);
+    left: max(8px, env(safe-area-inset-left));
+    gap: 4px;
+  }
+  html.mobile-mode #coin-counter { gap: 3px; padding: 2px 4px; font-size: 10px; }
+  html.mobile-mode .coin-icon-hud { width: 16px; height: 12px; }
+  html.mobile-mode #score-counter { min-width: 78px; padding: 2px 4px; gap: 1px; border-width: 1px; }
+  html.mobile-mode #score-counter span { font-size: 7px; }
+  html.mobile-mode #score-counter b { font-size: 14px; }
+  html.mobile-mode .hud-bottom {
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    left: var(--landscape-gauge-left);
+    right: var(--landscape-gauge-right);
+    width: min(420px, calc(100vw - var(--landscape-gauge-left) - var(--landscape-gauge-right)));
+    margin-inline: auto;
+    transform: none;
+    gap: clamp(3px, .7vw, 6px);
+  }
+  html.mobile-mode .gauge {
+    min-width: 0;
+    gap: 2px;
+    padding: 2px 3px;
+  }
+  html.mobile-mode .gauge label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(7px, 1.7vh, 8px);
+    line-height: 1.05;
+  }
+  html.mobile-mode .gauge .bar.small { height: 5px; }
+  html.mobile-mode .mobile-joystick {
+    width: var(--landscape-stick-size);
+    height: var(--landscape-stick-size);
+  }
+  html.mobile-mode .mobile-action {
+    width: var(--landscape-action-size);
+    height: var(--landscape-action-size);
+  }
+}
