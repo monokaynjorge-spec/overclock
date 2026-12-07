@@ -9,6 +9,7 @@ export class MobileControls {
     this.stick = this.root?.querySelector('[data-mobile-stick]');
     this.dash = this.root?.querySelector('[data-mobile-action="dash"]');
     this.ultimate = this.root?.querySelector('[data-mobile-action="ultimate"]');
+    this.pause = this.root?.querySelector('[data-mobile-action="pause"]');
     this.pointerId = null;
     this.origin = { x: 0, y: 0 };
     this.radius = 48;
@@ -19,6 +20,7 @@ export class MobileControls {
     this.joystick.addEventListener('pointercancel', (event) => this._endJoystick(event));
     this._bindAction(this.dash, 'dash');
     this._bindAction(this.ultimate, 'ultimate');
+    this._bindAction(this.pause, 'pause');
   }
 
   _bindAction(button, action) {
@@ -78,6 +80,17 @@ export class MobileControls {
     if (!this.root) return;
     const { active, player } = this.getState();
     this.root.classList.toggle('is-visible', Boolean(active));
+    if (!active) {
+      if (this.pointerId !== null) {
+        this.pointerId = null;
+        this.input.setMobileAxis(0, 0);
+        this.joystick?.classList.remove('is-active');
+        if (this.stick) this.stick.style.transform = 'translate(0, 0)';
+      }
+      this.dash?.classList.remove('is-pressed');
+      this.ultimate?.classList.remove('is-pressed');
+      this.pause?.classList.remove('is-pressed');
+    }
     if (!player) return;
     const dashReady = player.dashCd <= 0 && !player.dead;
     const ultimateReady = player.ult >= 1 && !player.dead;
