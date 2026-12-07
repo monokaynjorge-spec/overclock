@@ -12,7 +12,33 @@ html,body{width:100vw;height:100vh;min-height:100%;margin:0;background:var(--bg)
 *::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#125461,#1c8d9c);border:2px solid #070b16;border-radius:5px;transition:background .2s ease}
 *::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#1cc7d1,#46f1e6)}
 canvas{position:fixed;inset:0;display:block}
+#game{touch-action:none;image-rendering:pixelated}
 .hidden{display:none!important}
+
+/* Controles virtuais: permanecem fora do layout e invisíveis no desktop. */
+#mobile-controls{display:none;position:fixed;inset:0;z-index:25;pointer-events:none;touch-action:none;user-select:none}
+#mobile-controls.is-visible{pointer-events:none}
+.mobile-joystick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:118px;height:118px;display:grid;place-items:center;border:2px solid rgba(0,240,255,.42);border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.13),rgba(3,8,19,.7) 68%);box-shadow:inset 0 0 0 8px rgba(0,0,0,.18),0 0 22px rgba(0,240,255,.16);pointer-events:auto;touch-action:none}
+.mobile-joystick-ring{position:absolute;inset:15px;border:1px dashed rgba(255,255,255,.2);border-radius:50%;pointer-events:none}
+.mobile-joystick-stick{position:absolute;width:48px;height:48px;border:2px solid #b4ffff;border-radius:50%;background:linear-gradient(145deg,rgba(0,240,255,.55),rgba(3,33,51,.94));box-shadow:0 0 14px rgba(0,240,255,.62);transition:transform .08s ease-out;pointer-events:none}
+.mobile-joystick.is-active .mobile-joystick-stick{background:linear-gradient(145deg,#00f0ff,#15506d)}
+.mobile-actions{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:12px;pointer-events:none}
+.mobile-action{position:relative;width:76px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px solid rgba(255,255,255,.32);border-radius:18px;color:#6d7d8d;background:linear-gradient(145deg,rgba(18,27,43,.94),rgba(3,7,17,.94));font:800 11px var(--mono);opacity:.72;pointer-events:auto;touch-action:none;user-select:none;overflow:hidden}
+.mobile-action::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0 100%);opacity:.18;pointer-events:none}
+.mobile-action b,.mobile-action small{position:relative;z-index:1}.mobile-action small{font-size:20px;line-height:1;color:currentColor}.mobile-action.is-ready{opacity:1;color:var(--cyan);border-color:var(--cyan);box-shadow:0 0 18px rgba(0,240,255,.45),inset 0 0 0 1px rgba(255,255,255,.22)}
+.ultimate-action.is-ready{color:var(--magenta);border-color:var(--magenta);box-shadow:0 0 18px rgba(255,43,214,.5),inset 0 0 0 1px rgba(255,255,255,.22);animation:mobile-ult-pulse 1.1s steps(2,end) infinite}
+.mobile-action.is-pressed{transform:translateY(2px) scale(.96);filter:brightness(1.25)}
+@keyframes mobile-ult-pulse{50%{filter:brightness(1.35)}}
+@media (pointer:coarse) and (max-width:900px){
+  #mobile-controls.is-visible{display:block}
+  #hud{--mobile-safe-bottom:112px}
+  .hud-top{top:max(10px,env(safe-area-inset-top));left:10px;right:10px}
+  .hud-left{max-width:58vw}.hud-right{max-width:32vw}.account-badge{max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{font-size:10px;margin-top:10px;white-space:nowrap}.hud-run-counters{top:82px;left:10px}.hud-bottom{bottom:calc(104px + env(safe-area-inset-bottom));width:min(560px,88vw);gap:7px}.gauge label{font-size:9px}
+  #build-panel{top:88px;right:8px;width:126px;max-height:28vh}.build-heading{font-size:9px}.build-slot{width:27px;height:27px}.build-icon,.build-icon .pixel-icon{width:25px;height:25px}
+  #timer{top:10px;font-size:22px;min-width:108px;padding:4px 9px}.level-up-screen,.screen{padding:10px max(8px,env(safe-area-inset-left)) 10px max(8px,env(safe-area-inset-right));}
+}
+@media (pointer:coarse) and (max-width:520px){.mobile-joystick{width:104px;height:104px}.mobile-action{width:68px;height:68px;border-radius:16px}.mobile-actions{gap:8px}.hud-top{align-items:flex-start}.hud-right{min-width:0}.hud-right #debug{display:none}.hud-bottom{width:92vw}.gauge label{font-size:8px}.bar.small{height:7px}}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none}

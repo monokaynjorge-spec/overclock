@@ -21,6 +21,7 @@ import { ENEMIES, spawnWeights, scaling, waveQuota, maxAliveForWave, spawnInterv
 import { HUD } from './ui/HUD.js';
 import { LevelUpModal } from './ui/LevelUpModal.js';
 import { MenuScreens } from './ui/MenuScreens.js';
+import { MobileControls } from './ui/MobileControls.js';
 import { NetworkProfile } from './services/NetworkProfile.js';
 import { composeProfileSprite, normalizeProfileConfig } from './services/ProfileComposer.js';
 
@@ -73,6 +74,7 @@ const hud = new HUD(() => toggleMute());
 const screensRoot = document.getElementById('screens');
 const screens = new MenuScreens(screensRoot, audio, save, CORES, input, music);
 const levelModal = new LevelUpModal(screensRoot);
+const mobileControls = new MobileControls(input, () => ({ active: state === STATE.PLAYING, player: world.player }));
 hud.setMuted(audio.muted);
 
 function toggleMute() {
@@ -130,6 +132,10 @@ function compact(list, keep) {
 
 // ---------- canvas ----------
 let dpr = 1;
+function updateMobileClass() {
+  const touch = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  document.documentElement.classList.toggle('touch-device', Boolean(touch && Math.min(window.innerWidth, window.innerHeight) <= 900));
+}
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = window.innerWidth, h = window.innerHeight;
@@ -139,6 +145,7 @@ function resize() {
   ctx.imageSmoothingEnabled = false;
   vignetteCache.clear();
   camera.resize(w, h);
+  updateMobileClass();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1099,6 +1106,7 @@ function render(real) {
     }
     hud.update(world, world.loop.fps);
   }
+  mobileControls.update();
 }
 
 function drawPlayerHpBar(ctx, p, real) {
