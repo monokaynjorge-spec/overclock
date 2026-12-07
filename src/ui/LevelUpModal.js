@@ -13,7 +13,6 @@ export class LevelUpModal {
     this.el.innerHTML = `<div class="panel level-panel"><h2>Nível ${level}</h2><p class="sub">Escolha uma melhoria <span class="sub-key">1 · 2 · 3</span></p><div class="cards"></div></div>`;
     this._renderCards();
     this.el.classList.remove('hidden'); window.addEventListener('keydown', this._onKey);
-    this.el.querySelector('.card')?.focus({ preventScroll: true });
   }
   _cardMarkup(c, i) {
     return `<div class="level-card-slot"><button class="card level-card" data-i="${i}" style="--c:${c.color}" aria-label="${c.name}: ${c.gain || c.desc}">
