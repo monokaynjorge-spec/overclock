@@ -20,7 +20,7 @@ export class LevelUpModal {
       <span class="icon-frame"><span class="icon">${pixelIconImage(c.iconImage)}</span></span>
       <strong>${c.name}</strong><span class="card-badges"><span class="tag">${c.tag}</span><span class="level-badge">${c.level || 'MELHORIA'}</span></span>
       <span class="card-gain">${c.gain || 'Efeito aprimorado'}</span><em>${c.desc}</em><kbd>${i + 1}</kbd>
-    </button><button class="reroll-button${this.rerolls[i] ? '' : ' is-used'}" data-reroll-i="${i}" type="button" ${this.rerolls[i] ? '' : 'disabled'} aria-label="Sortear novamente a carta ${i + 1}"><span aria-hidden="true">↻</span></button></div>`;
+    </button><button class="reroll-button${this.rerolls[i] ? '' : ' is-used'}" data-reroll-i="${i}" type="button" ${this.rerolls[i] ? '' : 'disabled'} aria-label="Sortear novamente a carta ${i + 1}" title="Sortear novamente a carta ${i + 1}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.9-4L3 9m0 0V4m0 5h5M4 13a8 8 0 0 0 14.9 4L21 15m0 0v5m0-5h-5"/></svg></button></div>`;
   }
   _renderCards() {
     const cardsEl = this.el.querySelector('.cards');

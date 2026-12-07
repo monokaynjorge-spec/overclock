@@ -110,13 +110,14 @@ kbd{font:12px var(--mono);border:1px solid currentColor;padding:1px 6px;margin-l
 .card .icon-frame{width:116px;height:116px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:linear-gradient(135deg,rgba(0,0,0,.34),color-mix(in srgb,var(--c) 12%,transparent));clip-path:polygon(0 10px,10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px))}
 .card .icon{width:88px;height:88px;display:flex;align-items:center;justify-content:center;color:var(--c);font-size:42px;flex:0 0 88px}.card .icon .pixel-icon{width:88px;height:88px;object-fit:contain;aspect-ratio:1 / 1;flex-shrink:0;image-rendering:pixelated;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--c) 60%,transparent))}
 .card strong{max-width:100%;font-size:19px;line-height:1.12;color:#fff;text-wrap:balance}
-.card-badges{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;max-width:100%}
-.card .tag{font-size:10px;line-height:1.2;letter-spacing:.06em;color:var(--c);font-weight:800}
-.level-badge{padding:4px 6px;border:1px solid color-mix(in srgb,var(--c) 70%,#fff 30%);color:#fff;background:color-mix(in srgb,var(--c) 25%,#070b18 75%);font-size:10px;line-height:1;white-space:nowrap}
+.card-badges{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:34px;max-width:100%;white-space:nowrap}
+.card .tag{font-size:10px;line-height:1.2;letter-spacing:.06em;color:var(--c);font-weight:800;white-space:nowrap}
+.level-badge{padding:5px 9px;border:1px solid color-mix(in srgb,var(--c) 70%,#fff 30%);color:#fff;background:color-mix(in srgb,var(--c) 25%,#070b18 75%);font-size:10px;line-height:1;white-space:nowrap}
 .card-gain{min-height:17px;color:#fff;font-size:12px;font-weight:800;line-height:1.25}
 .card em{max-width:100%;font-style:normal;font-size:12px;line-height:1.4;color:var(--dim);align-self:start}
 .card kbd{align-self:end;margin:0;padding:4px 10px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);background:rgba(0,0,0,.38);font-size:13px}
-.reroll-button{width:40px;height:40px;padding:0;display:grid;place-items:center;border:1px solid rgba(0,240,255,.65);background:rgba(0,18,31,.9);color:var(--cyan);font:24px/1 var(--mono);cursor:pointer;text-shadow:0 0 8px rgba(0,240,255,.7);clip-path:polygon(0 5px,5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px));transition:background .14s,border-color .14s,box-shadow .14s,transform .14s}
+.reroll-button{width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(0,240,255,.65);background:rgba(0,18,31,.9);color:var(--cyan);cursor:pointer;text-shadow:0 0 8px rgba(0,240,255,.7);clip-path:polygon(0 5px,5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px));transition:background .14s,border-color .14s,box-shadow .14s,transform .14s}
+.reroll-button svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter}
 .reroll-button:hover,.reroll-button:focus-visible{background:rgba(0,240,255,.16);border-color:#b4ffff;box-shadow:0 0 12px rgba(0,240,255,.45);transform:translateY(-1px);outline:none}
 .reroll-button.is-used,.reroll-button:disabled{border-color:rgba(127,147,168,.25);background:rgba(6,10,18,.72);color:#536273;cursor:not-allowed;opacity:.58;text-shadow:none;box-shadow:none;transform:none}
 .sub-key{color:var(--cyan);font-weight:700}
