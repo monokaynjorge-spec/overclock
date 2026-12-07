@@ -2,7 +2,7 @@ const KEY = 'rebundacia_save_v1';
 
 const defaults = () => ({
   version: 1,
-  settings: { volume: 0.5, sfxVolume: 0.5, musicVolume: 0.55, muted: false, controlMode: 'keyboard', musicTrack: 0, musicMode: 'single', musicEnabled: true },
+  settings: { volume: 0.5, sfxVolume: 0.5, musicVolume: 0.55, muted: false, deviceMode: 'auto', controlMode: 'keyboard', musicTrack: 0, musicMode: 'single', musicEnabled: true },
   stats: { runs: 0, bestTime: 0, bestLevel: 0, bestKills: 0, totalKills: 0 },
   bits: 0,
 });
@@ -23,6 +23,10 @@ export const SaveSystem = {
       this.data = raw ? merge(defaults(), JSON.parse(raw)) : defaults();
       if (this.data.settings.sfxVolume == null) this.data.settings.sfxVolume = this.data.settings.volume ?? 0.5;
       if (this.data.settings.musicVolume == null) this.data.settings.musicVolume = 0.55;
+      if (!raw || !['auto', 'desktop', 'mobile'].includes(this.data.settings.deviceMode)) {
+        this.data.settings.deviceMode = 'auto';
+        this.save();
+      }
     } catch { this.data = defaults(); }
     return this.data;
   },
