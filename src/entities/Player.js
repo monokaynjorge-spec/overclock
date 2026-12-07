@@ -85,7 +85,7 @@ export class Player {
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
     this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
-    this.b12HealApplied = 0;
+    this.b12StunLockT = 0;
     this.akFlashT = 0; this.akRecoilT = 0;
     this.busHitCooldowns = new Map(); this.berserkHitCooldowns = new Map();
     this._berserkTarget = null; this._berserkTargetT = 0; this.stumbleT = 0;
@@ -222,7 +222,8 @@ export class Player {
   activateOverclock(world) {
     this.combo = Math.min(6, this.combo + 1);
     this.oc = 3; this.dashCd = 0;
-    this.chargeUltimate(0.15);
+    const b12ParalysisActive = this.core.id === 'be12' && (this.b12StunLockT > 0 || world.enemies.some((enemy) => enemy.alive && enemy.b12UltimateStunT > 0));
+    if (!b12ParalysisActive) this.chargeUltimate(0.15);
     world.onOverclock(this);
   }
 
@@ -232,11 +233,13 @@ export class Player {
     const type = this.core.special?.ultimateType;
     if (type === 'b12Forget') {
       const duration = this.core.special?.ultimateDuration || 3.8;
-      this.b12HealApplied = 0; this.beginUltimate(duration);
+      this.beginUltimate(duration);
       world.b12FlashT = 1; world.b12FlashDuration = 1;
       const stunSeconds = this.core.special?.b12StunSeconds || 3;
+      this.b12StunLockT = stunSeconds;
       for (const enemy of world.enemies) {
         if (!enemy.alive) continue;
+        enemy.b12UltimateStunT = Math.max(enemy.b12UltimateStunT || 0, stunSeconds);
         enemy.stunnedT = Math.max(enemy.stunnedT || 0, stunSeconds);
         enemy.vx = enemy.vy = enemy.kx = enemy.ky = 0;
         world.particles.ring(enemy.x, enemy.y, '#f4d7ff', enemy.r * 1.8, 0.36, 3);
@@ -335,13 +338,7 @@ export class Player {
     this.akFlashT = Math.max(0, this.akFlashT - dt); this.akRecoilT = Math.max(0, this.akRecoilT - dt);
     if (this.tileThrowT > 0) this.tileThrowT -= dt;
     if (this.activeUltimateT > 0) this.activeUltimateT = Math.max(0, this.activeUltimateT - dt);
-    if (this.core.special?.ultimateType === 'b12Forget' && this.activeUltimateDuration > 0 && this.b12HealApplied < (this.core.special?.b12Heal || 50)) {
-      const duration = this.activeUltimateDuration || 3.8;
-      const target = (this.core.special?.b12Heal || 50) * (1 - Math.max(0, this.activeUltimateT) / duration);
-      const delta = Math.max(0, target - this.b12HealApplied);
-      this.hp = Math.min(this.maxHp, this.hp + delta);
-      this.b12HealApplied += delta;
-    }
+    if (this.b12StunLockT > 0) this.b12StunLockT = Math.max(0, this.b12StunLockT - dt);
     if (this.superNoiajinT > 0) this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
     if (this.diabeticT > 0) this.diabeticT = Math.max(0, this.diabeticT - dt);
     if (this.insulinSyringeT > 0) this.insulinSyringeT = Math.max(0, this.insulinSyringeT - dt);

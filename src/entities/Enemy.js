@@ -204,6 +204,7 @@ export class Enemy {
   }
 
   update(dt, world) {
+    if (this.b12UltimateStunT > 0) this.b12UltimateStunT = Math.max(0, this.b12UltimateStunT - dt);
     if (this.stunnedT > 0) {
       this.stunnedT = Math.max(0, this.stunnedT - dt); this.vx = this.vy = this.kx = this.ky = 0;
       return;
