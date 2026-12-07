@@ -35,7 +35,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const c4Sprite = new Image(); c4Sprite.src = '/assets/weapons/c4-shauy-pixel.png';
 const thermalPuddleSprite = new Image(); thermalPuddleSprite.src = '/assets/weapons/pasta-termica-pixel.png';
-const input = new Input(window, canvas);
+const input = new Input(window, canvas, () => state === STATE.PLAYING);
 const camera = new Camera();
 camera.setBounds(-120, -120, ARENA.w + 120, ARENA.h + 120);
 const audio = new AudioSynth();
