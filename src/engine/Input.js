@@ -92,8 +92,9 @@ export class Input {
     const edgeMargin = Math.max(routeRadius, player.visualExtent || 0);
     const maxX = office ? office.w - edgeMargin : Infinity;
     const maxY = office ? office.h - edgeMargin : Infinity;
-    const targetX = clamp(camera.x + this.cursor.x - camera.w / 2 - (camera.ox || 0), edgeMargin, maxX);
-    const targetY = clamp(camera.y + this.cursor.y - camera.h / 2 - (camera.oy || 0), edgeMargin, maxY);
+    const target = camera.screenToWorld(this.cursor.x, this.cursor.y);
+    const targetX = clamp(target.x, edgeMargin, maxX);
+    const targetY = clamp(target.y, edgeMargin, maxY);
     const waypointDistance = this._cursorWaypoint ? Math.hypot(this._cursorWaypoint.x - player.x, this._cursorWaypoint.y - player.y) : Infinity;
     const targetMoved = !this._routeTarget || Math.hypot(targetX - this._routeTarget.x, targetY - this._routeTarget.y) > 32;
     this._routeTimer -= dt;
