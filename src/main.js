@@ -686,7 +686,7 @@ function drawSpecialEffects(ctx, cam) {
 function damageEnemy(e, base, weaponId, nx, ny, knock, hitInfo = {}) {
   const p = world.player;
   const puddle = onThermalPuddle(e);
-  let dmg = base * p.damageMult * (puddle ? 1 + (puddle.amp || 0.15) : 1);
+  let dmg = base * p.damageMult * (p.ultimateDamageMult || 1) * (puddle ? 1 + (puddle.amp || 0.15) : 1);
   const crit = Math.random() < p.critChance;
   if (crit) dmg *= p.critMult;
   const dealt = Math.min(dmg, e.hp);
