@@ -12,50 +12,33 @@ const B12_RENDER_MULTIPLIER = 1.42;
 const B12_NECK_RATIO = 0.36;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-const NOIA_FORM_COUNT = 7;
-const NOIA_AURA_PALETTES = [
-  ['#ffd43b', '#fff1a8'],
-  ['#ffd43b', '#fff9d0'],
-  ['#ffd43b', '#ffb82e'],
-  ['#9d2436', '#e84a53'],
-  ['#ef3f2d', '#ff9638'],
-  ['#00c8ff', '#a5f5ff'],
-  ['#f2f4ff', '#9e86e8'],
-];
-
-function noiaUltimateLevel(remaining, duration) {
-  if (remaining <= 0 || duration <= 0) return 0;
-  return clamp(Math.floor((duration - remaining) / (duration / NOIA_FORM_COUNT)) + 1, 1, NOIA_FORM_COUNT);
-}
-
-function drawNoiaAura(ctx, time, r, level) {
-  const palette = NOIA_AURA_PALETTES[level - 1] || NOIA_AURA_PALETTES[0];
-  const pixel = Math.max(2, Math.round(r * 0.12));
-  const phase = time * 0.55;
+function drawKiAura(ctx, time, r) {
+  const cell = Math.max(2, Math.round(r * 0.22));
+  const palette = ['#ffad18', '#ffe34d', '#fff4ad', '#a879ff'];
+  const phase = Math.floor(time * 12);
   ctx.save();
-  for (let i = 0; i < 12; i++) {
-    const side = i % 4;
-    const t = ((i / 12 + phase * 0.08) % 1 + 1) % 1;
-    const drift = Math.sin(time * 3 + i * 1.7) * r * 0.08;
-    let x, y;
-    if (side === 0) { x = -r * 2.25; y = (t * 2 - 1) * r * 2.2; }
-    else if (side === 1) { x = r * 2.25; y = (t * 2 - 1) * r * 2.2; }
-    else if (side === 2) { x = (t * 2 - 1) * r * 1.7; y = -r * 2.65; }
-    else { x = (t * 2 - 1) * r * 1.7; y = r * 2.65; }
-    x += side < 2 ? Math.sign(x) * drift : drift;
-    y += side < 2 ? drift : Math.sign(y) * drift;
-    ctx.globalAlpha = 0.28 + 0.12 * (0.5 + 0.5 * Math.sin(time * 4 + i * 2));
-    ctx.fillStyle = palette[i % palette.length];
-    ctx.fillRect(Math.round(x), Math.round(y), pixel, pixel);
+  ctx.globalAlpha = 0.9;
+  // Blocos laterais sobem em trilhas alternadas, criando uma aura viva em pixel art.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 11; i++) {
+      const drift = Math.sin(time * 8 + i * 0.9 + side) * r * 0.32;
+      const yBase = -r * 2.05 + i * r * 0.39;
+      const rise = ((phase * 2 + i * 5) % 15) * cell;
+      const x = side * (r * 1.2 + Math.abs(drift));
+      const y = yBase - rise * 0.18;
+      ctx.fillStyle = palette[(i + phase + (side > 0 ? 1 : 0)) % palette.length];
+      ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, cell * (1 + (i % 3 === 0)), cell * (1 + (i % 4 === 0)));
+    }
   }
-  if (level === 2) {
-    ctx.globalAlpha = 0.46;
-    ctx.strokeStyle = palette[1];
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-r * 2.7, -r * 1.15); ctx.lineTo(-r * 2.35, -r * 0.82); ctx.lineTo(-r * 2.68, -r * 0.48);
-    ctx.moveTo(r * 2.7, r * 1.15); ctx.lineTo(r * 2.35, r * 0.82); ctx.lineTo(r * 2.68, r * 0.48);
-    ctx.stroke();
+  // Faíscas quadradas variam de posição por quadro, sem partículas aleatórias instáveis.
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1;
+    const cycle = (time * 52 + i * 13) % (r * 5.2);
+    const y = r * 2.35 - cycle;
+    const x = side * (r * 1.35 + (0.35 + 0.55 * Math.abs(Math.sin(time * 5 + i * 2.2))) * r);
+    const size = cell * (i % 3 === 0 ? 2 : 1);
+    ctx.fillStyle = palette[(i + phase) % palette.length];
+    ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, size, size);
   }
   ctx.restore();
 }
@@ -81,14 +64,8 @@ export class Player {
     this.core = core;
     this.sprite = composedSprite;
     if (!this.sprite && core.sprite && typeof Image !== 'undefined') { this.sprite = new Image(); this.sprite.src = core.sprite; }
-    this.noiaFormSprites = [];
-    if (core.id === 'noia' && typeof Image !== 'undefined') {
-      this.noiaFormSprites = Array.from({ length: NOIA_FORM_COUNT }, (_, index) => {
-        const image = new Image();
-        image.src = `/assets/characters/noia-lv${index + 1}.png`;
-        return image;
-      });
-    }
+    this.superSprite = null;
+    if (core.special?.superSprite && typeof Image !== 'undefined') { this.superSprite = new Image(); this.superSprite.src = core.special.superSprite; }
     this.busSprite = null; this.busDriverSprite = null;
     if (typeof Image !== 'undefined') {
       this.busSprite = new Image(); this.busSprite.src = '/assets/characters/cavado-bus-pixel.png';
@@ -606,9 +583,7 @@ export class Player {
         ctx.restore();
       }
     }
-    const superActive = this.core.id === 'noia' && this.core.special?.ultimateType === 'superNoiajin' && this.superNoiajinT > 0;
-    const superDuration = this.core.special?.ultimateDuration || 7;
-    const superLevel = superActive ? noiaUltimateLevel(this.superNoiajinT, superDuration) : 0;
+    const superActive = this.core.special?.ultimateType === 'superNoiajin' && this.superNoiajinT > 0;
     if (this.insulinSyringeT > 0) {
       const progress = 1 - this.insulinSyringeT / 0.9;
       ctx.save(); ctx.translate(r * (1.55 - progress * 0.48), -r * (0.7 - progress * 0.08)); ctx.rotate(-0.52 + progress * 0.78);
@@ -621,9 +596,11 @@ export class Player {
       ctx.globalAlpha = glow; ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.arc(0, 0, r * 1.72 + Math.sin(time * 12) * 4, 0, TAU); ctx.fill();
       ctx.globalAlpha = 0.7; ctx.strokeStyle = '#ffd2df'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 1.45 + Math.sin(time * 12) * 3, 0, TAU); ctx.stroke(); ctx.globalAlpha = base;
     }
-    if (superActive) drawNoiaAura(ctx, time, r, superLevel);
-    const formSprite = superActive ? this.noiaFormSprites[superLevel - 1] : null;
-    const displaySprite = formSprite?.complete && formSprite.naturalWidth ? formSprite : this.sprite;
+    if (superActive) drawKiAura(ctx, time, r);
+    const superReady = this.superSprite?.complete && this.superSprite.naturalWidth;
+    const displaySprite = superActive && superReady
+      ? this.superSprite
+      : this.sprite;
     const spriteWidth = displaySprite?.naturalWidth || displaySprite?.width || 0;
     const spriteHeight = displaySprite?.naturalHeight || displaySprite?.height || 0;
     if (this.core.id === 'be12') {
