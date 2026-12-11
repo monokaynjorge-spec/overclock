@@ -2,6 +2,7 @@ import { xpNeeded } from '../entities/Player.js';
 import { WEAPONS, MAX_WEAPON_LEVEL } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
 import { pixelIconImage } from './Icons.js';
+import { NOIA_ULTIMATE_LEVELS } from '../data/classes.js';
 
 export class HUD {
   constructor(onMute) {
@@ -61,7 +62,10 @@ export class HUD {
     const t = Math.floor(world.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
     this._txt('time', this.timer, `${mm}:${ss}`);
     const remaining = Math.max(0, p.activeUltimateT || 0);
-    const ultimateText = remaining > 0 && !p.dead ? `${p.core.special?.ultimateText || p.core.ultimate} · ${remaining.toFixed(1)}s` : '';
+    const noiaForm = p.core.id === 'noia' && p.superNoiajinT > 0
+      ? NOIA_ULTIMATE_LEVELS[Math.max(0, Math.min(NOIA_ULTIMATE_LEVELS.length - 1, p.noiaEvolutionLevel - 1))]
+      : null;
+    const ultimateText = remaining > 0 && !p.dead ? `${noiaForm?.name || p.core.special?.ultimateText || p.core.ultimate} · ${remaining.toFixed(1)}s` : '';
     this._txt('ultimateTimer', this.ultimateTimer, ultimateText);
     this.ultimateTimer.classList.toggle('hidden', !ultimateText);
     const warning = remaining > 0 && remaining <= 3 && !p.dead;
