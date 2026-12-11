@@ -16,97 +16,34 @@ const B12_HEAD_CENTER_X_RATIO = 0.473;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function drawNoiaAura(ctx, time, r, form, level) {
-  const cell = Math.max(2, Math.round(r * 0.22));
   const palette = form.aura;
-  const phase = Math.floor(time * 12);
+  const edgeX = r * 2.15, edgeY = r * 2.45;
+  const cell = Math.max(2, Math.round(r * 0.12));
+  const phase = Math.floor(time * 6);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = Math.min(1, 0.68 + level * 0.045);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 9 + level; i++) {
-      const drift = Math.sin(time * 8 + i * 0.9 + side) * r * 0.32;
-      const yBase = -r * 2.05 + i * r * 0.37;
-      const rise = ((phase * 2 + i * 5) % (13 + level)) * cell;
-      const x = side * (r * 1.2 + Math.abs(drift));
-      const y = yBase - rise * 0.18;
-      ctx.fillStyle = palette[(i + phase + (side > 0 ? 1 : 0)) % palette.length];
-      ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, cell * (1 + (i % 3 === 0)), cell * (1 + (i % 4 === 0)));
-    }
-  }
-  for (let i = 0; i < 9 + level * 2; i++) {
-    const side = i % 2 ? 1 : -1;
-    const cycle = (time * 52 + i * 13) % (r * 5.2);
-    const y = r * 2.35 - cycle;
-    const x = side * (r * 1.35 + (0.35 + 0.55 * Math.abs(Math.sin(time * 5 + i * 2.2))) * r);
-    const size = cell * (i % 3 === 0 ? 2 : 1);
+  for (let i = 0; i < 12; i++) {
+    const side = i % 4;
+    const t = ((i / 12 + time * 0.09) % 1 + 1) % 1;
+    const drift = Math.sin(time * 3 + i * 1.7) * r * 0.05;
+    let x, y;
+    if (side === 0) { x = -edgeX; y = (t * 2 - 1) * edgeY; }
+    else if (side === 1) { x = edgeX; y = (t * 2 - 1) * edgeY; }
+    else if (side === 2) { x = (t * 2 - 1) * r * 1.7; y = -edgeY; }
+    else { x = (t * 2 - 1) * r * 1.7; y = edgeY; }
+    x += side < 2 ? Math.sign(x) * drift : drift;
+    y += side < 2 ? drift : Math.sign(y) * drift;
+    ctx.globalAlpha = 0.22 + 0.14 * (0.5 + 0.5 * Math.sin(time * 3 + i));
     ctx.fillStyle = palette[(i + phase) % palette.length];
-    ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, size, size);
+    const size = cell * (i % 4 === 0 ? 1.5 : 1);
+    ctx.fillRect(Math.round(x), Math.round(y), size, size);
   }
-  if (form.lightning) {
-    const arcs = 3 + Math.min(2, Math.floor(level / 3));
-    for (let i = 0; i < arcs; i++) {
-      const side = i % 2 ? 1 : -1, seed = Math.floor(time * 9) + i * 7;
-      const x = side * r * (1.05 + (i % 3) * 0.18), y = -r * (1.7 - (i % 2) * 0.48);
-      ctx.strokeStyle = palette[(i + seed) % palette.length]; ctx.lineWidth = cell; ctx.beginPath();
-      ctx.moveTo(x, y); ctx.lineTo(x - side * cell * 1.5, y + cell * 2); ctx.lineTo(x + side * cell, y + cell * 3); ctx.lineTo(x - side * cell * 0.5, y + cell * 5); ctx.stroke();
-    }
-  }
-  if (form.flame) {
-    for (let i = 0; i < 8; i++) {
-      const side = i % 2 ? 1 : -1, x = side * (r * 1.05 + (i % 3) * cell), y = r * 0.6 - ((time * 24 + i * 5) % (r * 2.3));
-      ctx.fillStyle = palette[(i + phase) % palette.length]; ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, cell, cell * 2);
-    }
-  }
-  ctx.restore();
-}
-
-function drawNoiaHair(ctx, r, form, level) {
-  if (level === 1) return;
-  const cell = Math.max(2, Math.round(r * 0.17));
-  const baseY = -r * 1.74;
-  const baseWidth = r * (form.longHair ? 1.34 : form.wild ? 1.72 : 1.48);
-  const baseHeight = r * (form.wild ? 0.52 : 0.42);
-  const spikeCount = form.longHair ? 9 : 7 + (form.wild ? 2 : 0);
-  const spikes = [];
-  for (let i = 0; i < spikeCount; i++) {
-    const t = i / (spikeCount - 1), x = -baseWidth / 2 + t * baseWidth;
-    spikes.push({ x, width: cell * (form.wild ? 2.5 : 2) + (i % 3 === 0 ? cell : 0), height: r * (0.34 + ((i * 7 + level * 3) % 5) * 0.08 + (form.longHair ? 0.12 : 0)), lean: (t - 0.5) * (form.wild ? 0.48 : 0.3) });
-  }
-  const drawMass = (color, inset = 0) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(-baseWidth / 2 + inset, baseY + inset, baseWidth - inset * 2, baseHeight - inset);
-    for (const spike of spikes) {
-      const steps = Math.max(2, Math.ceil(spike.height / cell));
-      for (let step = 0; step <= steps; step++) {
-        const rise = step / steps, width = spike.width * (1 - rise * 0.82) - inset * 0.7;
-        if (width <= 0) continue;
-        const x = spike.x + spike.lean * r * rise + (spike.width - width) / 2;
-        const y = baseY - spike.height * rise + inset;
-        ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, Math.max(cell, Math.round(width / cell) * cell), cell);
-      }
-    }
-  };
-  ctx.save(); ctx.imageSmoothingEnabled = false;
-  drawMass(form.hairDark); drawMass(form.hair, cell);
-  ctx.fillStyle = form.hairLight;
-  for (let i = 0; i < spikes.length; i += 2) {
-    const spike = spikes[i], x = spike.x + spike.lean * r * 0.55;
-    ctx.fillRect(Math.round(x / cell) * cell, Math.round((baseY - spike.height * 0.48) / cell) * cell, cell, cell * 2);
-  }
-  if (form.longHair) {
-    ctx.fillStyle = form.hairDark; ctx.fillRect(-r * 0.98, -r * 1.56, cell * 3, r * 2.05);
-    ctx.fillStyle = form.hair; ctx.fillRect(-r * 0.84, -r * 1.52, cell * 2, r * 1.88);
-    ctx.fillStyle = form.hairLight; ctx.fillRect(-r * 0.68, -r * 1.38, cell, r * 1.42);
-  }
-  if (form.fur) {
-    ctx.fillStyle = form.fur;
-    ctx.fillRect(-r * 1.15, -r * 0.62, cell * 2, cell * 3); ctx.fillRect(r * 0.78, -r * 0.58, cell * 2, cell * 3);
-    ctx.fillRect(-r * 0.83, r * 0.35, cell * 2, cell); ctx.fillRect(r * 0.61, r * 0.35, cell * 2, cell);
-  }
-  if (form.tail) {
-    ctx.fillStyle = form.tail; ctx.fillRect(-r * 0.88, r * 0.38, cell * 3, cell * 2);
-    ctx.fillRect(-r * 1.08, r * 0.62, cell * 3, cell * 2); ctx.fillRect(-r * 1.27, r * 0.83, cell * 3, cell * 2);
-    ctx.fillStyle = form.fur; ctx.fillRect(-r * 1.26, r * 0.82, cell * 2, cell);
+  if (form.lightning && level === 2) {
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = palette[1]; ctx.lineWidth = Math.max(1, cell * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(-edgeX, -r * 0.85); ctx.lineTo(-edgeX + cell, -r * 0.45); ctx.lineTo(-edgeX - cell * 0.4, -r * 0.05);
+    ctx.moveTo(edgeX, r * 0.85); ctx.lineTo(edgeX - cell, r * 0.45); ctx.lineTo(edgeX + cell * 0.4, r * 0.05);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -132,8 +69,12 @@ export class Player {
     this.core = core;
     this.sprite = composedSprite;
     if (!this.sprite && core.sprite && typeof Image !== 'undefined') { this.sprite = new Image(); this.sprite.src = core.sprite; }
-    this.superSprite = null;
-    if (core.special?.superSprite && typeof Image !== 'undefined') { this.superSprite = new Image(); this.superSprite.src = core.special.superSprite; }
+    this.noiaFormSprites = [];
+    if (core.id === 'noia' && typeof Image !== 'undefined') {
+      this.noiaFormSprites = Array.from({ length: NOIA_ULTIMATE_LEVELS.length }, (_, index) => {
+        const image = new Image(); image.src = `/assets/characters/noia-lv${index + 1}.png`; return image;
+      });
+    }
     this.busSprite = null; this.busDriverSprite = null;
     if (typeof Image !== 'undefined') {
       this.busSprite = new Image(); this.busSprite.src = '/assets/characters/cavado-bus-pixel.png';
@@ -678,10 +619,8 @@ export class Player {
     }
     const noiaForm = superActive ? this.noiaForm : null;
     if (superActive && noiaForm) drawNoiaAura(ctx, time, r, noiaForm, this.noiaEvolutionLevel);
-    const superReady = this.superSprite?.complete && this.superSprite.naturalWidth;
-    const displaySprite = superActive && superReady
-      ? this.superSprite
-      : this.sprite;
+    const formSprite = superActive ? this.noiaFormSprites[this.noiaEvolutionLevel - 1] : null;
+    const displaySprite = formSprite?.complete && formSprite.naturalWidth ? formSprite : this.sprite;
     const spriteWidth = displaySprite?.naturalWidth || displaySprite?.width || 0;
     const spriteHeight = displaySprite?.naturalHeight || displaySprite?.height || 0;
     if (this.core.id === 'be12') {
@@ -743,7 +682,6 @@ export class Player {
         ctx.save(); ctx.rotate(this.face); ctx.translate(k * r * 1.9, -r * 2.35 - k * r * 0.72); ctx.rotate(-0.25 + k * 0.5); ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this.weaponSprite, -r * 1.05 / 2, -r * 0.75 / 2, r * 1.05, r * 0.75); ctx.restore();
       }
-      if (superActive && noiaForm) drawNoiaHair(ctx, r, noiaForm, this.noiaEvolutionLevel);
       ctx.restore(); return;
     }
     if (this.oc > 0) {
