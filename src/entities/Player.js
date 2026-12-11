@@ -1,4 +1,5 @@
 import { WEAPONS, MAX_WEAPON_LEVEL, getWeaponStats } from '../data/weapons.js';
+import { NOIA_ULTIMATE_LEVELS } from '../data/classes.js';
 
 const TAU = Math.PI * 2;
 export const PLAYER_RENDER_SCALE = 4.8;
@@ -14,26 +15,25 @@ const B12_HEAD_CROP = { x: 34, y: 8, w: 51, h: 67 };
 const B12_HEAD_CENTER_X_RATIO = 0.473;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-function drawKiAura(ctx, time, r) {
+function drawNoiaAura(ctx, time, r, form, level) {
   const cell = Math.max(2, Math.round(r * 0.22));
-  const palette = ['#ffad18', '#ffe34d', '#fff4ad', '#a879ff'];
+  const palette = form.aura;
   const phase = Math.floor(time * 12);
   ctx.save();
-  ctx.globalAlpha = 0.9;
-  // Blocos laterais sobem em trilhas alternadas, criando uma aura viva em pixel art.
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = Math.min(1, 0.68 + level * 0.045);
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 9 + level; i++) {
       const drift = Math.sin(time * 8 + i * 0.9 + side) * r * 0.32;
-      const yBase = -r * 2.05 + i * r * 0.39;
-      const rise = ((phase * 2 + i * 5) % 15) * cell;
+      const yBase = -r * 2.05 + i * r * 0.37;
+      const rise = ((phase * 2 + i * 5) % (13 + level)) * cell;
       const x = side * (r * 1.2 + Math.abs(drift));
       const y = yBase - rise * 0.18;
       ctx.fillStyle = palette[(i + phase + (side > 0 ? 1 : 0)) % palette.length];
       ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, cell * (1 + (i % 3 === 0)), cell * (1 + (i % 4 === 0)));
     }
   }
-  // Faíscas quadradas variam de posição por quadro, sem partículas aleatórias instáveis.
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 9 + level * 2; i++) {
     const side = i % 2 ? 1 : -1;
     const cycle = (time * 52 + i * 13) % (r * 5.2);
     const y = r * 2.35 - cycle;
@@ -41,6 +41,72 @@ function drawKiAura(ctx, time, r) {
     const size = cell * (i % 3 === 0 ? 2 : 1);
     ctx.fillStyle = palette[(i + phase) % palette.length];
     ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, size, size);
+  }
+  if (form.lightning) {
+    const arcs = 3 + Math.min(2, Math.floor(level / 3));
+    for (let i = 0; i < arcs; i++) {
+      const side = i % 2 ? 1 : -1, seed = Math.floor(time * 9) + i * 7;
+      const x = side * r * (1.05 + (i % 3) * 0.18), y = -r * (1.7 - (i % 2) * 0.48);
+      ctx.strokeStyle = palette[(i + seed) % palette.length]; ctx.lineWidth = cell; ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x - side * cell * 1.5, y + cell * 2); ctx.lineTo(x + side * cell, y + cell * 3); ctx.lineTo(x - side * cell * 0.5, y + cell * 5); ctx.stroke();
+    }
+  }
+  if (form.flame) {
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 ? 1 : -1, x = side * (r * 1.05 + (i % 3) * cell), y = r * 0.6 - ((time * 24 + i * 5) % (r * 2.3));
+      ctx.fillStyle = palette[(i + phase) % palette.length]; ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, cell, cell * 2);
+    }
+  }
+  ctx.restore();
+}
+
+function drawNoiaHair(ctx, r, form, level) {
+  if (level === 1) return;
+  const cell = Math.max(2, Math.round(r * 0.17));
+  const baseY = -r * 1.74;
+  const baseWidth = r * (form.longHair ? 1.34 : form.wild ? 1.72 : 1.48);
+  const baseHeight = r * (form.wild ? 0.52 : 0.42);
+  const spikeCount = form.longHair ? 9 : 7 + (form.wild ? 2 : 0);
+  const spikes = [];
+  for (let i = 0; i < spikeCount; i++) {
+    const t = i / (spikeCount - 1), x = -baseWidth / 2 + t * baseWidth;
+    spikes.push({ x, width: cell * (form.wild ? 2.5 : 2) + (i % 3 === 0 ? cell : 0), height: r * (0.34 + ((i * 7 + level * 3) % 5) * 0.08 + (form.longHair ? 0.12 : 0)), lean: (t - 0.5) * (form.wild ? 0.48 : 0.3) });
+  }
+  const drawMass = (color, inset = 0) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(-baseWidth / 2 + inset, baseY + inset, baseWidth - inset * 2, baseHeight - inset);
+    for (const spike of spikes) {
+      const steps = Math.max(2, Math.ceil(spike.height / cell));
+      for (let step = 0; step <= steps; step++) {
+        const rise = step / steps, width = spike.width * (1 - rise * 0.82) - inset * 0.7;
+        if (width <= 0) continue;
+        const x = spike.x + spike.lean * r * rise + (spike.width - width) / 2;
+        const y = baseY - spike.height * rise + inset;
+        ctx.fillRect(Math.round(x / cell) * cell, Math.round(y / cell) * cell, Math.max(cell, Math.round(width / cell) * cell), cell);
+      }
+    }
+  };
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  drawMass(form.hairDark); drawMass(form.hair, cell);
+  ctx.fillStyle = form.hairLight;
+  for (let i = 0; i < spikes.length; i += 2) {
+    const spike = spikes[i], x = spike.x + spike.lean * r * 0.55;
+    ctx.fillRect(Math.round(x / cell) * cell, Math.round((baseY - spike.height * 0.48) / cell) * cell, cell, cell * 2);
+  }
+  if (form.longHair) {
+    ctx.fillStyle = form.hairDark; ctx.fillRect(-r * 0.98, -r * 1.56, cell * 3, r * 2.05);
+    ctx.fillStyle = form.hair; ctx.fillRect(-r * 0.84, -r * 1.52, cell * 2, r * 1.88);
+    ctx.fillStyle = form.hairLight; ctx.fillRect(-r * 0.68, -r * 1.38, cell, r * 1.42);
+  }
+  if (form.fur) {
+    ctx.fillStyle = form.fur;
+    ctx.fillRect(-r * 1.15, -r * 0.62, cell * 2, cell * 3); ctx.fillRect(r * 0.78, -r * 0.58, cell * 2, cell * 3);
+    ctx.fillRect(-r * 0.83, r * 0.35, cell * 2, cell); ctx.fillRect(r * 0.61, r * 0.35, cell * 2, cell);
+  }
+  if (form.tail) {
+    ctx.fillStyle = form.tail; ctx.fillRect(-r * 0.88, r * 0.38, cell * 3, cell * 2);
+    ctx.fillRect(-r * 1.08, r * 0.62, cell * 3, cell * 2); ctx.fillRect(-r * 1.27, r * 0.83, cell * 3, cell * 2);
+    ctx.fillStyle = form.fur; ctx.fillRect(-r * 1.26, r * 0.82, cell * 2, cell);
   }
   ctx.restore();
 }
@@ -83,7 +149,7 @@ export class Player {
     this.critBase = core.critBase; this.critMult = core.critMult; this.dashCdMult = 1; this.regenRate = 0;
     this.invuln = 0; this.dead = false;
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
-    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
+    this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.noiaEvolutionLevel = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
     this.b12StunLockT = 0;
     this.akFlashT = 0; this.akRecoilT = 0;
@@ -100,11 +166,13 @@ export class Player {
     this.addWeapon(core.startWeapon);
   }
 
-  get speed() { return this.core.speed * this.speedMult * (this.superNoiajinT > 0 ? (this.core.special?.superSpeedMult || 1) : 1) * (this.diabeticT > 0 ? (this.core.special?.insulinSpeedMult || 1) : 1) * (this.core.special?.ultimateType === 'b12Forget' && this.activeUltimateT > 0 ? (this.core.special?.b12SpeedMult || 1.5) : 1); }
+  get noiaForm() { return this.core.id === 'noia' && this.superNoiajinT > 0 ? NOIA_ULTIMATE_LEVELS[Math.max(0, Math.min(NOIA_ULTIMATE_LEVELS.length - 1, this.noiaEvolutionLevel - 1))] : null; }
+  get ultimateDamageMult() { return this.noiaForm?.damageMult || 1; }
+  get speed() { return this.core.speed * this.speedMult * (this.superNoiajinT > 0 ? (this.noiaForm?.speedMult || this.core.special?.superSpeedMult || 1) : 1) * (this.diabeticT > 0 ? (this.core.special?.insulinSpeedMult || 1) : 1) * (this.core.special?.ultimateType === 'b12Forget' && this.activeUltimateT > 0 ? (this.core.special?.b12SpeedMult || 1.5) : 1); }
   get magnet() { return 95 * this.magnetMult; }
   get dashing() { return this.dashT > 0; }
   get dashCdMax() { return this.core.dashCd * this.dashCdMult; }
-  get fireRate() { return (1 + this.fireRateBase) * (this.oc > 0 ? 1.5 + 0.1 * (this.combo - 1) : 1) * (this.superNoiajinT > 0 ? (this.core.special?.superFireRateMult || 1) : 1); }
+  get fireRate() { return (1 + this.fireRateBase) * (this.oc > 0 ? 1.5 + 0.1 * (this.combo - 1) : 1) * (this.superNoiajinT > 0 ? (this.noiaForm?.fireRateMult || this.core.special?.superFireRateMult || 1) : 1); }
   get critChance() { return this.critBase + (this.oc > 0 ? 0.25 : 0); }
   get b12HeadScale() { return 1 + 2 * Math.max(0, Math.min(1, this.ult)); }
   get b12RenderExtent() {
@@ -182,7 +250,25 @@ export class Player {
   }
 
   chargeUltimate(amount) {
+    if (this.noiaEvolutionLevel >= NOIA_ULTIMATE_LEVELS.length && this.superNoiajinT > 0) return;
     this.ult = Math.min(1, this.ult + Math.max(0, amount));
+  }
+
+  activateNoiaUltimate(world) {
+    if (this.ult < 1) return false;
+    if (this.superNoiajinT > 0) {
+      if (this.noiaEvolutionLevel >= NOIA_ULTIMATE_LEVELS.length) return false;
+      this.noiaEvolutionLevel++;
+    } else this.noiaEvolutionLevel = 1;
+    this.ult = 0;
+    const form = NOIA_ULTIMATE_LEVELS[this.noiaEvolutionLevel - 1];
+    this.superNoiajinT = this.core.special?.ultimateDuration || 7;
+    this.beginUltimate(this.superNoiajinT);
+    world.particles.text(this.x, this.y - this.r * 3.05, form.name, form.aura[1], 22);
+    world.particles.burst(this.x, this.y, form.aura[1], 40 + this.noiaEvolutionLevel * 2, 520, 0.72, 3);
+    world.particles.burst(this.x, this.y, form.aura[0], 18, 390, 0.58, 2.4);
+    world.camera.shake(0.5 + this.noiaEvolutionLevel * 0.04);
+    return true;
   }
 
   beginUltimate(duration) {
@@ -228,9 +314,10 @@ export class Player {
   }
 
   activateUltimate(world) {
+    const type = this.core.special?.ultimateType;
+    if (type === 'superNoiajin') return this.activateNoiaUltimate(world);
     if (this.ult < 1 || this.activeUltimateT > 0 || this.mentalT > 0 || this.busT > 0 || this.superNoiajinT > 0) return false;
     this.ult = 0;
-    const type = this.core.special?.ultimateType;
     if (type === 'b12Forget') {
       const duration = this.core.special?.ultimateDuration || 3.8;
       this.beginUltimate(duration);
@@ -288,15 +375,6 @@ export class Player {
       world.particles.burst(this.x, this.y, '#d87945', 36, 560, 0.65, 3); world.camera.shake(0.8);
       return true;
     }
-    if (type === 'superNoiajin') {
-      this.superNoiajinT = this.core.special?.ultimateDuration || 7;
-      this.beginUltimate(this.superNoiajinT);
-      world.particles.text(this.x, this.y - this.r * 3.05, this.core.special?.ultimateText || 'SUPERNOIAJIN', '#ffe34d', 22);
-      world.particles.burst(this.x, this.y, '#ffe34d', 40, 520, 0.72, 3);
-      world.particles.burst(this.x, this.y, '#a879ff', 18, 390, 0.58, 2.4);
-      world.camera.shake(0.65);
-      return true;
-    }
     if (type === 'stackOverflow') {
       const duration = this.core.special?.ultimateDuration || 8;
       this.beginUltimate(duration);
@@ -339,7 +417,10 @@ export class Player {
     if (this.tileThrowT > 0) this.tileThrowT -= dt;
     if (this.activeUltimateT > 0) this.activeUltimateT = Math.max(0, this.activeUltimateT - dt);
     if (this.b12StunLockT > 0) this.b12StunLockT = Math.max(0, this.b12StunLockT - dt);
-    if (this.superNoiajinT > 0) this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
+    if (this.superNoiajinT > 0) {
+      this.superNoiajinT = Math.max(0, this.superNoiajinT - dt);
+      if (this.superNoiajinT === 0) this.noiaEvolutionLevel = 0;
+    }
     if (this.diabeticT > 0) this.diabeticT = Math.max(0, this.diabeticT - dt);
     if (this.insulinSyringeT > 0) this.insulinSyringeT = Math.max(0, this.insulinSyringeT - dt);
     if (this.busFlashT > 0) this.busFlashT = Math.max(0, this.busFlashT - dt);
@@ -595,7 +676,8 @@ export class Player {
       ctx.globalAlpha = glow; ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.arc(0, 0, r * 1.72 + Math.sin(time * 12) * 4, 0, TAU); ctx.fill();
       ctx.globalAlpha = 0.7; ctx.strokeStyle = '#ffd2df'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 1.45 + Math.sin(time * 12) * 3, 0, TAU); ctx.stroke(); ctx.globalAlpha = base;
     }
-    if (superActive) drawKiAura(ctx, time, r);
+    const noiaForm = superActive ? this.noiaForm : null;
+    if (superActive && noiaForm) drawNoiaAura(ctx, time, r, noiaForm, this.noiaEvolutionLevel);
     const superReady = this.superSprite?.complete && this.superSprite.naturalWidth;
     const displaySprite = superActive && superReady
       ? this.superSprite
@@ -661,6 +743,7 @@ export class Player {
         ctx.save(); ctx.rotate(this.face); ctx.translate(k * r * 1.9, -r * 2.35 - k * r * 0.72); ctx.rotate(-0.25 + k * 0.5); ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this.weaponSprite, -r * 1.05 / 2, -r * 0.75 / 2, r * 1.05, r * 0.75); ctx.restore();
       }
+      if (superActive && noiaForm) drawNoiaHair(ctx, r, noiaForm, this.noiaEvolutionLevel);
       ctx.restore(); return;
     }
     if (this.oc > 0) {
@@ -679,6 +762,7 @@ export class Player {
       ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r * 0.9, r * 0.95); ctx.lineTo(-r * 0.45, 0); ctx.lineTo(-r * 0.9, -r * 0.95); ctx.closePath();
       ctx.globalAlpha = base * 0.25; ctx.lineWidth = 9; ctx.stroke(); ctx.globalAlpha = base; ctx.fillStyle = '#06121a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
     }
+    if (superActive && noiaForm) drawNoiaHair(ctx, r, noiaForm, this.noiaEvolutionLevel);
     ctx.restore();
   }
 }
