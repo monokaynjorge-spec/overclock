@@ -1,3 +1,14 @@
+/** Progressão balanceável da Ultimate em cadeia do Noia. */
+export const NOIA_ULTIMATE_LEVELS = Object.freeze([
+  { name: 'SUPER NOIAJIN', damageMult: 1.00, speedMult: 1.32, fireRateMult: 1.60, hair: '#f6d35f', hairDark: '#8b4b22', hairLight: '#fff0a1', aura: ['#ffad18', '#ffe34d', '#fff4ad'] },
+  { name: 'SUPER NOIAJIN 2', damageMult: 1.06, speedMult: 1.36, fireRateMult: 1.68, hair: '#f6d35f', hairDark: '#8b4b22', hairLight: '#fff6b8', aura: ['#55cfff', '#b9f4ff', '#fff7d6'], lightning: true },
+  { name: 'SUPER NOIAJIN 3', damageMult: 1.12, speedMult: 1.40, fireRateMult: 1.76, hair: '#f6d35f', hairDark: '#8b4b22', hairLight: '#fff6b8', aura: ['#ff9e18', '#ffe34d', '#fff4ad'], lightning: true, longHair: true },
+  { name: 'SUPER NOIAJIN 4', damageMult: 1.18, speedMult: 1.44, fireRateMult: 1.84, hair: '#17131d', hairDark: '#08080d', hairLight: '#51404c', aura: ['#8e1d3c', '#d82f42', '#ff7a54'], fur: '#a8323c', tail: '#612234', wild: true },
+  { name: 'SUPER NOIAJIN DEUS', damageMult: 1.24, speedMult: 1.48, fireRateMult: 1.92, hair: '#d9273f', hairDark: '#79172e', hairLight: '#ff7463', aura: ['#df2436', '#ff5438', '#ffba56'], flame: true },
+  { name: 'SUPER NOIAJIN AZUL', damageMult: 1.30, speedMult: 1.52, fireRateMult: 2.00, hair: '#31c9f3', hairDark: '#1766bc', hairLight: '#c8fbff', aura: ['#148bff', '#42dcff', '#c5f8ff'], lightning: true },
+  { name: 'ULTRA LOMBRA SUPERIOR', damageMult: 1.36, speedMult: 1.56, fireRateMult: 2.08, hair: '#e8efff', hairDark: '#7772ad', hairLight: '#ffffff', aura: ['#c7d9ff', '#f3f7ff', '#9c81ff'], lightning: true, wild: true },
+].map((form) => Object.freeze(form)));
+
 /** Catálogo oficial de personagens jogáveis. Mantido separado dos sistemas para facilitar balanceamento. */
 export const PLAYABLE_CLASSES = {
   diabetico: {
