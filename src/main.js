@@ -982,6 +982,7 @@ function simulate(dt) {
     }
     const dx = p.x - e.x, dy = p.y - e.y, rr = p.r + e.r - 3;
     if (dx * dx + dy * dy < rr * rr) {
+      if (p.dashing) { p.rewardNoiaDashHit(e, world); continue; }
       if (p.isComeGay) {
         if (world.time >= (p.berserkHitCooldowns.get(e.id) || 0)) {
           p.berserkHitCooldowns.set(e.id, world.time + 0.28);
