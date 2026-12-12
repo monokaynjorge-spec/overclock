@@ -37,7 +37,6 @@ export const PLAYABLE_CLASSES = {
     special: {
       ultimateType: 'superNoiajin', ultimateDuration: 7, ultimateText: 'SUPERNOIAJIN',
       superSpeedMult: 1.32, superFireRateMult: 1.6,
-      superSprite: '/assets/characters/noia-supernoiajin-pixel.png',
     },
     gameOverLines: [],
   },
