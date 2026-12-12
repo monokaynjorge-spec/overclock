@@ -14,6 +14,8 @@ const B12_NECK_RATIO = 0.36;
 const B12_HEAD_CROP = { x: 34, y: 8, w: 51, h: 67 };
 const B12_HEAD_CENTER_X_RATIO = 0.473;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const NOIA_DASH_HIT_BONUS_BY_OVERCLOCK = [0, 0.5, 0.7, 1.0, 1.2, 1.4, 1.5];
+const NOIA_DASH_HIT_BONUS_CAP = 4.5;
 
 function drawNoiaAura(ctx, time, r, form, level) {
   const palette = form.aura;
@@ -90,6 +92,7 @@ export class Player {
     this.critBase = core.critBase; this.critMult = core.critMult; this.dashCdMult = 1; this.regenRate = 0;
     this.invuln = 0; this.dead = false;
     this.dashT = 0; this.dashCd = 0; this.dashDX = 1; this.dashDY = 0; this.grazed = false;
+    this.noiaDashHitEnemies = new Set(); this.noiaDashBonusSeconds = 0;
     this.oc = 0; this.combo = 0; this.ult = 0; this.mentalT = 0; this.superNoiajinT = 0; this.noiaEvolutionLevel = 0; this.diabeticT = 0; this.insulinSyringeT = 0; this.busT = 0;
     this.activeUltimateT = 0; this.activeUltimateDuration = 0; this.busFlashT = 0;
     this.b12StunLockT = 0;
@@ -201,7 +204,7 @@ export class Player {
       if (this.noiaEvolutionLevel >= NOIA_ULTIMATE_LEVELS.length) return false;
       this.noiaEvolutionLevel++;
     } else this.noiaEvolutionLevel = 1;
-    this.ult = 0;
+    this.ult = 0; this.noiaDashBonusSeconds = 0;
     const form = NOIA_ULTIMATE_LEVELS[this.noiaEvolutionLevel - 1];
     this.superNoiajinT = this.core.special?.ultimateDuration || 7;
     this.beginUltimate(this.superNoiajinT);
@@ -209,6 +212,23 @@ export class Player {
     world.particles.burst(this.x, this.y, form.aura[1], 40 + this.noiaEvolutionLevel * 2, 520, 0.72, 3);
     world.particles.burst(this.x, this.y, form.aura[0], 18, 390, 0.58, 2.4);
     world.camera.shake(0.5 + this.noiaEvolutionLevel * 0.04);
+    return true;
+  }
+
+  rewardNoiaDashHit(enemy, world) {
+    if (this.core.id !== 'noia' || this.superNoiajinT <= 0 || this.noiaDashHitEnemies.has(enemy.id)) return false;
+    this.noiaDashHitEnemies.add(enemy.id);
+    const remaining = NOIA_DASH_HIT_BONUS_CAP - this.noiaDashBonusSeconds;
+    if (remaining <= 0) return false;
+    const overclockLevel = Math.max(1, Math.min(6, this.combo || 1));
+    const hitBonus = NOIA_DASH_HIT_BONUS_BY_OVERCLOCK[overclockLevel];
+    const bonus = Math.min(hitBonus, remaining);
+    this.noiaDashBonusSeconds += bonus;
+    this.superNoiajinT += bonus;
+    this.activeUltimateT += bonus;
+    this.activeUltimateDuration += bonus;
+    const color = this.noiaForm?.aura?.[1] || this.core.color;
+    world.particles.text(this.x, this.y - this.r * 2.3, `+${bonus.toFixed(1)}s`, color, 15);
     return true;
   }
 
@@ -446,7 +466,7 @@ export class Player {
     if (wantDash && this.busT <= 0 && this.dashCd <= 0 && this.dashT <= 0) {
       const l = Math.hypot(this.dirX, this.dirY) || 1;
       this.dashDX = this.dirX / l; this.dashDY = this.dirY / l;
-      this.dashT = this.core.dashTime; this.dashCd = this.dashCdMax; this.grazed = false;
+      this.dashT = this.core.dashTime; this.dashCd = this.dashCdMax; this.grazed = false; this.noiaDashHitEnemies.clear();
       this.face = Math.atan2(this.dashDY, this.dashDX);
       world.audio.dash(); world.camera.shake(0.12);
       world.bgGrid.impulse(this.x, this.y, this.r * 12.5, 6);
